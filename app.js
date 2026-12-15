@@ -1,0 +1,430 @@
+(() => {
+  "use strict";
+
+  // ── Reference data ──────────────────────────────────────────
+  const FILM_SIMS = [
+    "Provia", "Velvia", "Astia", "Classic Chrome", "Reala Ace", "Pro Neg Hi", "Pro Neg Std",
+    "Classic Neg", "Nostalgic Neg", "Eterna", "Eterna Bleach Bypass",
+    "Acros", "Monochrome", "Sepia"
+  ];
+  const SENSORS = ["X-Trans I", "X-Trans II", "X-Trans III", "X-Trans IV", "X-Trans V", "Bayer", "GFX"];
+
+  // Colour swatches used when a recipe has no photo.
+  const SWATCH = {
+    "Provia": ["#4f86b8", "#e6c79a", "#5f8f4e"],
+    "Velvia": ["#1f6fb5", "#f2a531", "#2f9b47"],
+    "Astia": ["#89aecb", "#efd3c0", "#8fb28a"],
+    "Classic Chrome": ["#5f7480", "#c9b394", "#6f7a5c"],
+    "Reala Ace": ["#5c8fb0", "#e3bf98", "#6b9562"],
+    "Pro Neg Hi": ["#6e8fa6", "#dbb79a", "#7d9670"],
+    "Pro Neg Std": ["#8199a8", "#d6bfa9", "#8c9c80"],
+    "Classic Neg": ["#3f6a73", "#d9a77a", "#a0904f"],
+    "Nostalgic Neg": ["#7b8f86", "#e8b37a", "#b9844f"],
+    "Eterna": ["#2f4f57", "#a99c86", "#4c5c4e"],
+    "Eterna Bleach Bypass": ["#3c4646", "#8f8a80", "#525a53"],
+    "Acros": ["#1b1b1b", "#d9d9d9", "#5a5a5a"],
+    "Monochrome": ["#262626", "#cfcfcf", "#6b6b6b"],
+    "Sepia": ["#3b2a1a", "#d9bf94", "#7a5a38"]
+  };
+
+  // Settings shown on the detail view, in the order they appear in the camera menu.
+  const SETTINGS = [
+    ["filmSimulation", "Film Simulation"],
+    ["monochromaticColor", "Monochromatic Color"],
+    ["grain", "Grain Effect"],
+    ["colorChromeEffect", "Color Chrome Effect"],
+    ["colorChromeFxBlue", "Color Chrome FX Blue"],
+    ["wb", "White Balance"],
+    ["dynamicRange", "Dynamic Range"],
+    ["dRangePriority", "D-Range Priority"],
+    ["highlight", "Highlight"],
+    ["shadow", "Shadow"],
+    ["color", "Color"],
+    ["sharpness", "Sharpness"],
+    ["noiseReduction", "High ISO NR"],
+    ["clarity", "Clarity"],
+    ["iso", "ISO"],
+    ["exposureCompensation", "Exposure Comp."]
+  ];
+
+  // Editor form definition.
+  const OPTS = {
+    grain: ["", "Off", "Weak", "Strong"],
+    grainSize: ["", "Small", "Large"],
+    effect: ["", "Off", "Weak", "Strong"],
+    dr: ["", "Auto", "DR100", "DR200", "DR400"],
+    drp: ["", "Off", "Weak", "Strong", "Auto"],
+    origin: ["original", "adapted"]
+  };
+  const FIELDS = [
+    { group: "About" },
+    { key: "name", label: "Recipe name", req: true },
+    { key: "filmSimulation", label: "Film simulation", type: "select", options: FILM_SIMS, req: true },
+    { key: "origin", label: "Origin", type: "select", options: OPTS.origin, labels: { original: "My original", adapted: "Adapted from someone" } },
+    { key: "credit", label: "Original creator (if adapted)" },
+    { key: "creditUrl", label: "Link to original", type: "url" },
+    { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
+    { key: "cameras", label: "Cameras (comma separated)", list: true },
+    { key: "tags", label: "Tags (comma separated)", list: true },
+    { key: "image", label: "Sample photo URL" },
+    { group: "Settings" },
+    { key: "monochromaticColor", label: "Monochromatic color (e.g. WC +1, MG 0)" },
+    { key: "grainEffect", label: "Grain effect", type: "select", options: OPTS.grain },
+    { key: "grainSize", label: "Grain size", type: "select", options: OPTS.grainSize },
+    { key: "colorChromeEffect", label: "Color Chrome Effect", type: "select", options: OPTS.effect },
+    { key: "colorChromeFxBlue", label: "Color Chrome FX Blue", type: "select", options: OPTS.effect },
+    { key: "whiteBalance", label: "White balance (e.g. Daylight, 5200K)" },
+    { key: "wbShiftRed", label: "WB shift red (−9 to +9)", type: "number", min: -9, max: 9 },
+    { key: "wbShiftBlue", label: "WB shift blue (−9 to +9)", type: "number", min: -9, max: 9 },
+    { key: "dynamicRange", label: "Dynamic range", type: "select", options: OPTS.dr },
+    { key: "dRangePriority", label: "D-Range priority", type: "select", options: OPTS.drp },
+    { key: "highlight", label: "Highlight (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
+    { key: "shadow", label: "Shadow (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
+    { key: "color", label: "Color (−4 to +4)", type: "number", min: -4, max: 4 },
+    { key: "sharpness", label: "Sharpness (−4 to +4)", type: "number", min: -4, max: 4 },
+    { key: "noiseReduction", label: "High ISO NR (−4 to +4)", type: "number", min: -4, max: 4 },
+    { key: "clarity", label: "Clarity (−5 to +5)", type: "number", min: -5, max: 5 },
+    { key: "iso", label: "ISO (e.g. Auto, up to 6400)" },
+    { key: "exposureCompensation", label: "Exposure compensation" },
+    { group: "Notes" },
+    { key: "bestFor", label: "Best for", full: true },
+    { key: "notes", label: "Notes", type: "textarea", full: true }
+  ];
+
+  // ── State ───────────────────────────────────────────────────
+  const LS_FAVS = "fsr:favourites";
+  const LS_DRAFTS = "fsr:drafts";
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+
+  const state = {
+    favs: new Set(load(LS_FAVS, [])),
+    drafts: load(LS_DRAFTS, []),
+    tags: new Set(),
+    editingId: null
+  };
+
+  const published = (Array.isArray(window.RECIPES) ? window.RECIPES : []).map((r, i) => ({
+    ...r, id: r.id || slug(r.name) || `recipe-${i}`
+  }));
+  const all = () => [...state.drafts.map(d => ({ ...d, draft: true })), ...published];
+  const byId = id => all().find(r => r.id === id);
+
+  // ── Helpers ─────────────────────────────────────────────────
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function slug(s) { return String(s || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-"); }
+  const signed = n => (typeof n === "number" ? (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0") : n);
+  const isSet = v => v !== undefined && v !== null && v !== "";
+  const safeUrl = u => (/^(https?:\/\/|\.?\/|images\/)/i.test(u || "") || /^[\w./-]+$/.test(u || "") ? u : "");
+
+  function settingValue(r, key) {
+    switch (key) {
+      case "grain":
+        if (!isSet(r.grainEffect)) return "";
+        return r.grainEffect === "Off" || !r.grainSize ? r.grainEffect : `${r.grainEffect}, ${r.grainSize}`;
+      case "wb": {
+        if (!isSet(r.whiteBalance)) return "";
+        const shift = isSet(r.wbShiftRed) || isSet(r.wbShiftBlue)
+          ? ` · ${signed(+r.wbShiftRed || 0)} R, ${signed(+r.wbShiftBlue || 0)} B` : "";
+        return r.whiteBalance + shift;
+      }
+      default: {
+        const v = r[key];
+        return typeof v === "number" ? signed(v) : v;
+      }
+    }
+  }
+
+  function swatchStyle(r) {
+    const img = safeUrl(r.image);
+    if (img) return `background-image:url('${esc(img)}')`;
+    const [a, b, c] = SWATCH[r.filmSimulation] || ["#555", "#999", "#777"];
+    return `background:linear-gradient(160deg, ${a} 0%, ${a} 30%, ${b} 62%, ${c} 100%)`;
+  }
+
+  function recipeAsText(r) {
+    const lines = [r.name, `${r.filmSimulation}${r.sensor ? ` · ${r.sensor}` : ""}`, ""];
+    SETTINGS.forEach(([k, label]) => {
+      const v = settingValue(r, k);
+      if (isSet(v)) lines.push(`${label}: ${v}`);
+    });
+    if (r.origin === "adapted" && r.credit) lines.push("", `Recipe by ${r.credit}`);
+    return lines.join("\n");
+  }
+
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = Object.assign(document.createElement("textarea"), { value: text });
+      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    toast(msg);
+  }
+
+  // ── Filters ─────────────────────────────────────────────────
+  function fillSelect(el, values) {
+    values.forEach(v => el.append(new Option(v, v)));
+  }
+
+  function buildFilters() {
+    const recipes = all();
+    const sims = FILM_SIMS.filter(s => recipes.some(r => r.filmSimulation === s));
+    const sensors = SENSORS.filter(s => recipes.some(r => r.sensor === s));
+    const simEl = $("#filterSim"), senEl = $("#filterSensor");
+    const keepSim = simEl.value, keepSen = senEl.value;
+    simEl.length = 1; senEl.length = 1;
+    fillSelect(simEl, sims); fillSelect(senEl, sensors);
+    simEl.value = sims.includes(keepSim) ? keepSim : "";
+    senEl.value = sensors.includes(keepSen) ? keepSen : "";
+
+    const tags = [...new Set(recipes.flatMap(r => r.tags || []))].sort((a, b) => a.localeCompare(b));
+    [...state.tags].forEach(t => { if (!tags.includes(t)) state.tags.delete(t); });
+    $("#tagbar").innerHTML = tags.map(t =>
+      `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}</button>`
+    ).join("");
+  }
+
+  function filtered() {
+    const q = $("#search").value.trim().toLowerCase();
+    const sim = $("#filterSim").value, sensor = $("#filterSensor").value, origin = $("#filterOrigin").value;
+    const list = all().filter(r => {
+      if (sim && r.filmSimulation !== sim) return false;
+      if (sensor && r.sensor !== sensor) return false;
+      if (origin && (r.origin || "original") !== origin) return false;
+      if (state.tags.size && ![...state.tags].every(t => (r.tags || []).includes(t))) return false;
+      if (q) {
+        const hay = [r.name, r.filmSimulation, r.sensor, r.credit, r.bestFor, r.notes, ...(r.tags || []), ...(r.cameras || [])]
+          .join(" ").toLowerCase();
+        if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+      }
+      return true;
+    });
+    const sort = $("#sort").value;
+    const name = (a, b) => a.name.localeCompare(b.name);
+    list.sort({
+      name,
+      sim: (a, b) => a.filmSimulation.localeCompare(b.filmSimulation) || name(a, b),
+      favs: (a, b) => (state.favs.has(b.id) - state.favs.has(a.id)) || name(a, b)
+    }[sort] || name);
+    return list;
+  }
+
+  // ── Rendering ───────────────────────────────────────────────
+  function render() {
+    const list = filtered();
+    const total = all().length;
+    $("#count").textContent = list.length === total
+      ? `${total} recipe${total === 1 ? "" : "s"}`
+      : `Showing ${list.length} of ${total}`;
+
+    $("#grid").innerHTML = list.length ? list.map(r => `
+      <article class="card" tabindex="0" role="button" data-open="${esc(r.id)}" aria-label="Open ${esc(r.name)}">
+        <div class="swatch${safeUrl(r.image) ? " has-photo" : ""}" style="${swatchStyle(r)}">
+          <span class="sim-badge">${esc(r.filmSimulation)}</span>
+        </div>
+        <button type="button" class="icon-btn fav" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}"
+          aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
+        <div class="card-body">
+          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : r.origin === "adapted" ? '<span class="pill">Adapted</span>' : ""}</h2>
+          <p class="card-meta">${esc([r.sensor, r.bestFor].filter(Boolean).join(" · "))}</p>
+          ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        </div>
+      </article>`).join("")
+      : `<div class="empty">No recipes match. Try clearing a filter.</div>`;
+  }
+
+  function openDetail(id, { push = true } = {}) {
+    const r = byId(id);
+    if (!r) return;
+    const rows = SETTINGS.map(([k, label]) => {
+      const v = settingValue(r, k);
+      return isSet(v) ? `<div><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>` : "";
+    }).join("");
+    const credit = r.origin === "adapted" && r.credit
+      ? `Recipe by ${r.creditUrl ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener">${esc(r.credit)}</a>` : esc(r.credit)}`
+      : r.author ? `By ${esc(r.author)}` : "";
+
+    $("#detailBody").innerHTML = `
+      <div class="swatch detail-hero${safeUrl(r.image) ? " has-photo" : ""}" style="${swatchStyle(r)}">
+        <span class="sim-badge">${esc(r.filmSimulation)}</span>
+        <button type="button" class="icon-btn fav-big" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}" aria-label="Favourite">${state.favs.has(r.id) ? "★" : "☆"}</button>
+        <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+      </div>
+      <div class="detail-content">
+        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : ""}</h2>
+        <p class="detail-sub">${[credit, esc(r.sensor), (r.cameras || []).length ? esc(r.cameras.join(", ")) : ""].filter(Boolean).join(" · ")}</p>
+        <dl class="settings">${rows}</dl>
+        ${r.bestFor ? `<div class="detail-section"><h3>Best for</h3><p>${esc(r.bestFor)}</p></div>` : ""}
+        ${r.notes ? `<div class="detail-section"><h3>Notes</h3><p>${esc(r.notes)}</p></div>` : ""}
+        ${(r.tags || []).length ? `<div class="detail-section"><h3>Tags</h3><div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div></div>` : ""}
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
+        ${r.draft ? "" : `<button type="button" class="btn" data-share="${esc(r.id)}">Copy link</button>`}
+        <span class="spacer"></span>
+        ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">Use as starting point</button>`}
+      </div>`;
+    const dlg = $("#detail");
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+    if (push && !r.draft) history.replaceState(null, "", `#${encodeURIComponent(r.id)}`);
+  }
+
+  function closeDetail() {
+    $("#detail").close();
+  }
+
+  // ── Editor ──────────────────────────────────────────────────
+  function openEditor(recipe = null, { asCopy = false } = {}) {
+    state.editingId = recipe && !asCopy ? recipe.id : null;
+    $("#editorTitle").textContent = state.editingId ? "Edit draft" : "New recipe";
+    $("#deleteDraftBtn").hidden = !state.editingId;
+    const r = recipe ? { ...recipe, ...(asCopy ? { name: `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
+
+    $("#editorFields").innerHTML = FIELDS.map(f => {
+      if (f.group) return `<div class="group-title">${esc(f.group)}</div>`;
+      const v = f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
+      const attrs = `name="${f.key}"${f.req ? " required" : ""}`;
+      let input;
+      if (f.type === "select") {
+        input = `<select ${attrs}>${f.options.map(o =>
+          `<option value="${esc(o)}"${String(v) === o ? " selected" : ""}>${esc(f.labels?.[o] ?? (o || "—"))}</option>`).join("")}</select>`;
+      } else if (f.type === "textarea") {
+        input = `<textarea ${attrs}>${esc(v)}</textarea>`;
+      } else {
+        const num = f.type === "number" ? ` min="${f.min}" max="${f.max}" step="${f.step || 1}" inputmode="decimal"` : "";
+        input = `<input type="${f.type || "text"}" ${attrs}${num} value="${esc(v)}">`;
+      }
+      return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
+    }).join("");
+    $("#editor").showModal();
+  }
+
+  function readEditor() {
+    const form = $("#editorForm");
+    const data = new FormData(form);
+    const r = {};
+    FIELDS.forEach(f => {
+      if (!f.key) return;
+      const raw = (data.get(f.key) ?? "").toString().trim();
+      if (raw === "") return;
+      if (f.list) r[f.key] = raw.split(",").map(s => s.trim()).filter(Boolean);
+      else if (f.type === "number") r[f.key] = Number(raw);
+      else r[f.key] = raw;
+    });
+    return r;
+  }
+
+  function uniqueId(name) {
+    const base = slug(name) || "recipe";
+    let id = base, n = 2;
+    while (all().some(r => r.id === id && r.id !== state.editingId)) id = `${base}-${n++}`;
+    return id;
+  }
+
+  function saveDraft() {
+    const form = $("#editorForm");
+    if (!form.reportValidity()) return false;
+    const r = readEditor();
+    r.id = state.editingId || uniqueId(r.name);
+    const i = state.drafts.findIndex(d => d.id === r.id);
+    if (i >= 0) state.drafts[i] = r; else state.drafts.unshift(r);
+    save(LS_DRAFTS, state.drafts);
+    $("#editor").close();
+    buildFilters(); render();
+    toast("Draft saved in this browser");
+    return true;
+  }
+
+  function recipeAsCode(r) {
+    const { draft, ...clean } = r;
+    if (!clean.id) clean.id = uniqueId(clean.name);
+    const body = Object.entries(clean).map(([k, v]) => `    ${k}: ${JSON.stringify(v)}`).join(",\n");
+    return `  {\n${body}\n  },`;
+  }
+
+  // ── Events ──────────────────────────────────────────────────
+  ["#search", "#filterSim", "#filterSensor", "#filterOrigin", "#sort"].forEach(s =>
+    $(s).addEventListener("input", render));
+
+  $("#tagbar").addEventListener("click", e => {
+    const b = e.target.closest("[data-tag]");
+    if (!b) return;
+    const t = b.dataset.tag;
+    state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
+    b.setAttribute("aria-pressed", state.tags.has(t));
+    render();
+  });
+
+  function toggleFav(id) {
+    state.favs.has(id) ? state.favs.delete(id) : state.favs.add(id);
+    save(LS_FAVS, [...state.favs]);
+    render();
+    if ($("#detail").open) openDetail(id, { push: false });
+  }
+
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-fav],[data-open],[data-close],[data-copy-text],[data-share],[data-edit],[data-duplicate],[data-home]");
+    if (!t) return;
+    const d = t.dataset;
+    if (d.fav) { e.stopPropagation(); toggleFav(d.fav); }
+    else if (d.open) openDetail(d.open);
+    else if ("close" in d) t.closest("dialog").close();
+    else if (d.copyText) copy(recipeAsText(byId(d.copyText)), "Settings copied");
+    else if (d.share) copy(`${location.href.split("#")[0]}#${encodeURIComponent(d.share)}`, "Link copied");
+    else if (d.edit) { closeDetail(); openEditor(byId(d.edit)); }
+    else if (d.duplicate) { closeDetail(); openEditor(byId(d.duplicate), { asCopy: true }); }
+    else if ("home" in d) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
+
+  $("#grid").addEventListener("keydown", e => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open]")) {
+      e.preventDefault(); openDetail(e.target.dataset.open);
+    }
+  });
+
+  // Click on the backdrop closes a dialog.
+  document.querySelectorAll("dialog").forEach(dlg => dlg.addEventListener("click", e => {
+    if (e.target === dlg) dlg.close();
+  }));
+  $("#detail").addEventListener("close", () => {
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  });
+
+  $("#newRecipeBtn").addEventListener("click", () => openEditor());
+  $("#editorForm").addEventListener("submit", e => { e.preventDefault(); saveDraft(); });
+  $("#copyCodeBtn").addEventListener("click", () => {
+    if (!$("#editorForm").reportValidity()) return;
+    const r = readEditor();
+    r.id = state.editingId || uniqueId(r.name);
+    copy(recipeAsCode(r), "Code copied — paste it into recipes.js");
+  });
+  $("#deleteDraftBtn").addEventListener("click", () => {
+    if (!state.editingId || !confirm("Delete this draft?")) return;
+    state.drafts = state.drafts.filter(d => d.id !== state.editingId);
+    save(LS_DRAFTS, state.drafts);
+    $("#editor").close();
+    buildFilters(); render();
+    toast("Draft deleted");
+  });
+
+  function openFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id && byId(id)) openDetail(id, { push: false });
+  }
+  window.addEventListener("hashchange", openFromHash);
+
+  // ── Start ───────────────────────────────────────────────────
+  buildFilters();
+  render();
+  openFromHash();
+})();

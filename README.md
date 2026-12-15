@@ -1,1 +1,41 @@
-# everything.nothing
+# Film Simulation Recipes
+
+A small website for sharing film simulation recipes (Fujifilm-style in-camera settings) so anyone can browse them, copy them and use them.
+
+No build step and no dependencies. It's plain HTML, CSS and JavaScript.
+
+## What it does
+
+- **Browse** recipes as cards, each with a colour swatch for its film simulation (or your own sample photo)
+- **Search and filter** by name, tag, film simulation, sensor, and whether a recipe is your original or adapted from someone else
+- **Recipe page** with every setting laid out like the camera menu
+- **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
+- **Favourites** saved in the visitor's browser
+- **New recipe** form: visitors can draft their own recipes or tweak one of yours ("Use as starting point"). Drafts stay in their browser.
+
+## Adding your recipes
+
+All recipes are in **`recipes.js`**. The three in there now are samples; replace them with your own.
+
+The easiest way:
+1. Open the site and click **+ New recipe**
+2. Fill in the form, then click **Copy as code**
+3. Paste the copied text into the list in `recipes.js`
+
+Only `name` and `filmSimulation` are required. Leave out any setting a recipe doesn't use.
+
+**Recipes you got from someone else:** set `origin: "adapted"` and put their name in `credit` (and a link in `creditUrl` if you have one). The site shows "Recipe by …" on those.
+
+**Sample photos:** put images in the `images/` folder and set `image: "images/your-photo.jpg"` on the recipe.
+
+## Viewing it
+
+Open `index.html` in a browser. That's all; no server needed.
+
+## Putting it online (free) with GitHub Pages
+
+1. On GitHub, open the repository's **Settings → Pages**
+2. Under **Build and deployment**, choose **Deploy from a branch**, pick your branch and the `/ (root)` folder, and save
+3. After a minute the site is live at `https://<your-username>.github.io/<repository-name>/`
+
+Note: GitHub Pages on a free account needs the repository to be public.

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Film Simulation Recipes</title>
+  <meta name="description" content="A collection of film simulation recipes, free to browse, copy and use.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#" data-home>
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Film Simulation Recipes</span>
+      </a>
+      <button class="btn btn-primary" id="newRecipeBtn" type="button">+ New recipe</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Recipes for your camera</h1>
+      <p>Settings I've made or used over the years. Open one, copy it into a custom slot on your camera and go shoot.</p>
+    </section>
+
+    <section class="controls" aria-label="Search and filter">
+      <input id="search" type="search" placeholder="Search by name, tag, mood…" aria-label="Search recipes">
+      <select id="filterSim" aria-label="Filter by film simulation"><option value="">All film simulations</option></select>
+      <select id="filterSensor" aria-label="Filter by sensor"><option value="">All sensors</option></select>
+      <select id="filterOrigin" aria-label="Filter by origin">
+        <option value="">Originals &amp; adapted</option>
+        <option value="original">My originals</option>
+        <option value="adapted">Adapted from others</option>
+      </select>
+      <select id="sort" aria-label="Sort">
+        <option value="name">Sort: A–Z</option>
+        <option value="sim">Sort: film simulation</option>
+        <option value="favs">Sort: favourites first</option>
+      </select>
+    </section>
+
+    <div class="tagbar" id="tagbar" aria-label="Tags"></div>
+    <p class="count" id="count"></p>
+    <section class="grid" id="grid" aria-live="polite"></section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <p>Free to use. If you share photos made with these, a credit is appreciated but never required.</p>
+  </footer>
+
+  <!-- Recipe detail -->
+  <dialog id="detail" class="modal">
+    <div class="modal-body" id="detailBody"></div>
+  </dialog>
+
+  <!-- New / edit recipe -->
+  <dialog id="editor" class="modal">
+    <form class="modal-body editor" id="editorForm" method="dialog">
+      <div class="modal-head">
+        <h2 id="editorTitle">New recipe</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <p class="hint">Drafts are saved in this browser only. To publish one for everyone, use <b>Copy as code</b> and paste it into <code>recipes.js</code>.</p>
+      <div class="form-grid" id="editorFields"></div>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="deleteDraftBtn" hidden>Delete draft</button>
+        <span class="spacer"></span>
+        <button class="btn" type="button" id="copyCodeBtn">Copy as code</button>
+        <button class="btn btn-primary" type="submit">Save draft</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="recipes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
