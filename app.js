@@ -287,7 +287,10 @@
   function openEditor(recipe = null, { asCopy = false } = {}) {
     state.editingId = recipe && !asCopy ? recipe.id : null;
     $("#editorTitle").textContent = state.editingId ? "Edit draft" : "New recipe";
-    $("#deleteDraftBtn").hidden = !state.editingId;
+    const del = $("#deleteDraftBtn");
+    del.hidden = !state.editingId;
+    delete del.dataset.armed;
+    del.textContent = "Delete draft";
     const r = recipe ? { ...recipe, ...(asCopy ? { name: `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
 
     $("#editorFields").innerHTML = FIELDS.map(f => {
@@ -409,7 +412,13 @@
     copy(recipeAsCode(r), "Code copied — paste it into recipes.js");
   });
   $("#deleteDraftBtn").addEventListener("click", () => {
-    if (!state.editingId || !confirm("Delete this draft?")) return;
+    const btn = $("#deleteDraftBtn");
+    if (!state.editingId) return;
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = "1";
+      btn.textContent = "Click again to delete";
+      return;
+    }
     state.drafts = state.drafts.filter(d => d.id !== state.editingId);
     save(LS_DRAFTS, state.drafts);
     $("#editor").close();
