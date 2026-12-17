@@ -38,7 +38,10 @@
  *    base         true = a built-in film simulation with every adjustment at 0
  *    guide        id of its article in the Guide, e.g. "g-velvia"
  *    collection   "Base" | "Kodak" | "Fujifilm" | "Cine" | "Monochrome" | "Seasonal" | "Night" (see COLLECTIONS)
- *    concept      true = an idea from a collection whose settings aren't written yet
+ *    concept      true = an idea from a collection (the book describes the look, not the settings)
+ *    drafted      true = the idea has drafted starting settings: not from the book and not yet
+ *                 tested on a camera. Shown as "Drafted"; test, adjust, then drop the flag.
+ *    draftWhy     one line on how the drafted settings aim at the look
  *    tagline      one-line description
  *    palette, contrast, character, goodFor, strengths, avoid   lists of short phrases
  *    lighting, ratings    [["Golden Hour", 5], ...]  (stars out of 5)
@@ -2712,7 +2715,20 @@ window.RECIPES = [
       "Contrast": "Medium",
       "Color": "Muted",
       "Best Use": "Documentary"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -2,
+    "highlight": 0,
+    "shadow": 0,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "0 to +1/3 EV",
+    "draftWhy": "Medium contrast and muted colour: Classic Chrome at Color -1, a touch of warmth so skin stays natural."
   },
   {
     "id": "cine-warm",
@@ -2731,7 +2747,20 @@ window.RECIPES = [
       "Contrast": "Low",
       "Color": "Warm",
       "Best Use": "Portraits"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 3,
+    "wbShiftBlue": -4,
+    "highlight": -1,
+    "shadow": -1,
+    "color": 1,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Low contrast and amber warmth: soft tones on Pro Neg Std, red up and blue down for warm highlights."
   },
   {
     "id": "cine-cool",
@@ -2755,7 +2784,20 @@ window.RECIPES = [
       "Contrast": "Medium",
       "Color": "Cool",
       "Best Use": "Urban"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 2,
+    "highlight": 0,
+    "shadow": 1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Cool, slightly desaturated: blue added to the shift, Color -1, shadows a step harder for a modern look."
   },
   {
     "id": "neo-noir",
@@ -2774,7 +2816,20 @@ window.RECIPES = [
       "Contrast": "High",
       "Color": "Muted",
       "Best Use": "Night"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Fluorescent 1",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 1,
+    "highlight": 1,
+    "shadow": 2,
+    "color": -1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-6400)",
+    "exposureCompensation": "-1/3 to -2/3 EV",
+    "draftWhy": "Deep blacks and cyan shadows: Fluorescent 1 pulls a cyan cast, hard shadows, slight underexposure."
   },
   {
     "id": "blockbuster",
@@ -2793,7 +2848,20 @@ window.RECIPES = [
       "Contrast": "High",
       "Color": "Vibrant",
       "Best Use": "Landscapes"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 2,
+    "wbShiftBlue": -3,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Bold skies with warm highlights: Velvia is already strong, so Color +1 only, and DR200 to hold the sky."
   },
   {
     "id": "indie-film",
@@ -2812,7 +2880,20 @@ window.RECIPES = [
       "Contrast": "Low",
       "Color": "Natural",
       "Best Use": "Everyday"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -1,
+    "highlight": -1,
+    "shadow": -1,
+    "color": 0,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Soft and natural: Provia with both tones softened and gentle sharpening for an easy roll-off."
   },
   {
     "id": "vintage-cinema",
@@ -2831,7 +2912,20 @@ window.RECIPES = [
       "Contrast": "Low",
       "Color": "Warm",
       "Best Use": "Nostalgia"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 3,
+    "wbShiftBlue": -5,
+    "highlight": -1,
+    "shadow": -2,
+    "color": -1,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "+1/3 to +2/3 EV",
+    "draftWhy": "Faded 70s look: Astia with lifted (soft) shadows, warm whites and reduced saturation."
   },
   {
     "id": "hollywood-drama",
@@ -2849,7 +2943,20 @@ window.RECIPES = [
       "Contrast": "High",
       "Color": "Rich",
       "Best Use": "Editorial"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 2,
+    "wbShiftBlue": -2,
+    "highlight": 1,
+    "shadow": 1,
+    "color": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (200-3200)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Strong contrast and rich skin: Pro Neg Hi with tones pushed one step and controlled colour."
   },
   {
     "id": "sci-fi-cine",
@@ -2867,7 +2974,20 @@ window.RECIPES = [
       "Contrast": "Medium",
       "Color": "Cool",
       "Best Use": "Architecture"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "5000K",
+    "wbShiftRed": -2,
+    "wbShiftBlue": 3,
+    "highlight": 0,
+    "shadow": 1,
+    "color": -1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Cool and metallic: a lower Kelvin plus blue shift, Color -1, extra sharpness for hard surfaces."
   },
   {
     "id": "desert-cinema",
@@ -2885,7 +3005,20 @@ window.RECIPES = [
       "Contrast": "Medium",
       "Color": "Warm",
       "Best Use": "Western Landscapes"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Shade",
+    "wbShiftRed": 2,
+    "wbShiftBlue": -3,
+    "highlight": -1,
+    "shadow": 0,
+    "color": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Dusty orange warmth and pale skies: Shade WB warms everything, softer highlights keep skies light."
   },
   {
     "id": "classic-monochrome",
@@ -2903,7 +3036,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Everyday"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "The neutral reference: everything at 0 except DR200 for highlight room."
   },
   {
     "id": "high-contrast",
@@ -2921,7 +3066,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Street"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 2,
+    "shadow": 2,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (200-3200)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Deep blacks and bright whites: both tone curves at +2 and crisp sharpening."
   },
   {
     "id": "soft-monochrome",
@@ -2939,7 +3096,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best For": "Portraits"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": -2,
+    "shadow": -2,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Low contrast and open shadows: both tones at -2 and DR400 for the gentlest roll-off."
   },
   {
     "id": "documentary-bandw",
@@ -2957,7 +3126,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Journalism"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Moderate contrast that flatters skin: a small shadow boost, otherwise neutral."
   },
   {
     "id": "fine-art",
@@ -2975,7 +3156,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Gallery"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": -1,
+    "shadow": 0,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-1600)",
+    "exposureCompensation": "0 to -1/3 EV",
+    "draftWhy": "Long tonal scale: DR400 and softer highlights for print-like detail, sharpness +1."
   },
   {
     "id": "yellow-filter",
@@ -2993,7 +3186,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Landscapes"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Let the yellow filter darken skies on its own: neutral tones keep it balanced."
   },
   {
     "id": "red-filter",
@@ -3011,7 +3216,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Dramatic Landscapes"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 1,
+    "shadow": 1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Near-black skies and bright clouds: the red filter plus a step of contrast each way."
   },
   {
     "id": "green-filter",
@@ -3029,7 +3246,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best For": "Portraits"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": -1,
+    "shadow": -1,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Smooth skin and gentle contrast: the green filter with softened tones and sharpness."
   },
   {
     "id": "silver-gelatin",
@@ -3047,7 +3276,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Fine Art"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 1,
+    "shadow": 1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Rich blacks and clean whites with fine separation: a step of contrast and crisp detail."
   },
   {
     "id": "noir",
@@ -3065,7 +3306,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Night"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 2,
+    "shadow": 2,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (800-6400)",
+    "exposureCompensation": "-2/3 EV",
+    "draftWhy": "Heavy blacks and hard light: maximum contrast and deliberate underexposure."
   },
   {
     "id": "vintage-press",
@@ -3083,7 +3336,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best For": "Documentary"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 2,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "iso": "Auto (800-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Crushed blacks with clean whites: shadows +2, and NR at 0 keeps a grittier, older texture."
   },
   {
     "id": "high-key",
@@ -3101,7 +3366,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best For": "Weddings"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": -1,
+    "shadow": -2,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "+2/3 to +1 EV",
+    "draftWhy": "Bright and airy: overexpose, protect highlights with DR400 and open the shadows fully."
   },
   {
     "id": "low-key",
@@ -3119,7 +3396,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Studio"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 1,
+    "shadow": 2,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (200-3200)",
+    "exposureCompensation": "-2/3 to -1 EV",
+    "draftWhy": "Dark and moody: underexpose for the highlights, hard shadows for depth."
   },
   {
     "id": "infrared-style",
@@ -3137,7 +3426,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Nature"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 1,
+    "shadow": 2,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Dark skies and bright foliage: red filter, strong shadows. Works best in hard sun with lots of green."
   },
   {
     "id": "urban-concrete",
@@ -3155,7 +3456,19 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best For": "Architecture"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 1,
+    "shadow": 1,
+    "sharpness": 2,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Texture first: maximum sharpness and a step of contrast for concrete and steel."
   },
   {
     "id": "spring-bloom",
@@ -3173,7 +3486,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best Season": "Spring"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -1,
+    "highlight": -1,
+    "shadow": -1,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "+1/3 to +2/3 EV",
+    "draftWhy": "Fresh and pastel: Astia with soft tones, Color +1, and a brighter exposure for blossoms."
   },
   {
     "id": "summer-sunshine",
@@ -3191,7 +3517,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Summer"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -1,
+    "highlight": 0,
+    "shadow": 0,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Clean blues and warm skin: Provia, Color +1 and a small warm shift."
   },
   {
     "id": "autumn-harvest",
@@ -3209,7 +3548,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Fall"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 3,
+    "wbShiftBlue": -4,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Earthy oranges and browns: Classic Chrome warmed up with Color +1 so the leaves stay rich."
   },
   {
     "id": "winter-frost",
@@ -3227,7 +3579,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best Season": "Winter"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 3,
+    "highlight": 0,
+    "shadow": -1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "+2/3 EV",
+    "draftWhy": "Cool, soft winter light: blue shift, open shadows, and extra exposure so snow stays white."
   },
   {
     "id": "rainy-season",
@@ -3245,7 +3610,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Rain"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 1,
+    "highlight": -1,
+    "shadow": 1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (800-6400)",
+    "exposureCompensation": "+1/3 EV",
+    "draftWhy": "Rich greys and soft highlights under cloud: Color -1, a slight blue cast and firm shadows."
   },
   {
     "id": "golden-autumn",
@@ -3263,7 +3641,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best Season": "Fall Evenings"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 3,
+    "wbShiftBlue": -5,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Brilliant golds in evening light: Velvia, strong warm shift, slight underexposure to keep colour dense."
   },
   {
     "id": "evergreen",
@@ -3281,7 +3672,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Year-Round Forests"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 1,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 0,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (400-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Deep conifer greens and cool shadows: Provia with a slight cool shift and firm shadows."
   },
   {
     "id": "wildflower-season",
@@ -3299,7 +3703,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best Season": "Late Spring"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -1,
+    "highlight": 0,
+    "shadow": 0,
+    "color": 1,
+    "sharpness": 2,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Vibrant and crisp for meadows and macro: Velvia, maximum sharpness, slight underexposure."
   },
   {
     "id": "fog-and-mist",
@@ -3317,7 +3734,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Low",
       "Best Season": "Foggy Days"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "Auto",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 2,
+    "highlight": -2,
+    "shadow": -1,
+    "color": -1,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "+2/3 EV",
+    "draftWhy": "Soft and cool: Astia with the lowest highlights, a blue shift and extra exposure for fog."
   },
   {
     "id": "campfire-nights",
@@ -3335,7 +3765,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "High",
       "Best Season": "Summer/Fall Nights"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Incandescent",
+    "wbShiftRed": 6,
+    "wbShiftBlue": -4,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Warm amber glow with deep shadows: Incandescent tames the orange, the red shift adds part of it back."
   },
   {
     "id": "winter-nights",
@@ -3353,7 +3796,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Winter Evenings"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Fluorescent 2",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 2,
+    "highlight": -1,
+    "shadow": 1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Cool shadows and subtle colour for holiday lights: controlled highlights, Color -1."
   },
   {
     "id": "harvest-fields",
@@ -3371,7 +3827,20 @@ window.RECIPES = [
     "profile": {
       "Contrast": "Medium",
       "Best Season": "Late Summer/Fall"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 2,
+    "wbShiftBlue": -3,
+    "highlight": 0,
+    "shadow": 0,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (400-1600)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Warm yellows and earth tones: Provia, Color +1 and a warm shift."
   },
   {
     "id": "midnight-chrome",
@@ -3388,7 +3857,20 @@ window.RECIPES = [
     "goodFor": ["Street photography", "Downtown districts", "Rain-soaked pavement", "Urban exploration"],
     "profile": {
       "Best For": "Documentary"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Fluorescent 2",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 2,
+    "highlight": -1,
+    "shadow": 1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Muted and cool for city nights: highlights held back for street lights, deep shadows."
   },
   {
     "id": "neon-nights",
@@ -3405,7 +3887,20 @@ window.RECIPES = [
     "goodFor": ["Neon signs", "Arcades", "Downtown nightlife", "Storefronts"],
     "profile": {
       "Best For": "Neon Streets"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "4000K",
+    "wbShiftRed": -1,
+    "wbShiftBlue": 3,
+    "highlight": -1,
+    "shadow": 2,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-2/3 EV",
+    "draftWhy": "Rich blues and bright signs: cool Kelvin, Color +1, underexpose to keep neon from clipping."
   },
   {
     "id": "rain-after-dark",
@@ -3422,7 +3917,20 @@ window.RECIPES = [
     "goodFor": ["Rain", "Crosswalks", "Reflections", "Umbrellas"],
     "profile": {
       "Best For": "Rainy Cities"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Fluorescent 1",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 2,
+    "highlight": 0,
+    "shadow": 2,
+    "color": -1,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Deep blacks and cool reflections: hard shadows, muted colour, sharpening for wet surfaces."
   },
   {
     "id": "moonlight",
@@ -3439,7 +3947,20 @@ window.RECIPES = [
     "goodFor": ["Moonlit landscapes", "Camping", "Lakes", "Rural scenes"],
     "profile": {
       "Best For": "Landscapes"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR400",
+    "whiteBalance": "4000K",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 2,
+    "highlight": -1,
+    "shadow": -1,
+    "color": -1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Natural low light: a cool Kelvin for moonlit blue, soft tones, DR400 (needs ISO 800+)."
   },
   {
     "id": "astro-night",
@@ -3456,7 +3977,20 @@ window.RECIPES = [
     "goodFor": ["Milky Way", "Stars", "Night landscapes", "Mountains"],
     "profile": {
       "Best For": "Stars"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "4000K",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "color": -2,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "ISO 3200-6400",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Clean whites and neutral blues: low saturation and NR -2 to keep stars as detail, not mush."
   },
   {
     "id": "city-lights",
@@ -3473,7 +4007,20 @@ window.RECIPES = [
     "goodFor": ["Downtown", "Festivals", "Public squares", "Evening markets"],
     "profile": {
       "Best For": "Urban"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 2,
+    "wbShiftBlue": -2,
+    "highlight": 0,
+    "shadow": 1,
+    "color": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-1/3 EV",
+    "draftWhy": "Balanced night city: Auto WB keeps skin neutral, a warm shift keeps street lights glowing."
   },
   {
     "id": "subway-stories",
@@ -3490,7 +4037,20 @@ window.RECIPES = [
     "goodFor": ["Train stations", "Subways", "Bus terminals", "Industrial scenes"],
     "profile": {
       "Best For": "Transit"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Fluorescent 3",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 2,
+    "color": -1,
+    "sharpness": 2,
+    "noiseReduction": -1,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Strong shadows and texture under tubes: Fluorescent WB neutralises the green, maximum sharpness."
   },
   {
     "id": "noir-streets",
@@ -3507,7 +4067,19 @@ window.RECIPES = [
     "goodFor": ["Alleyways", "Rain", "Shadows", "Portraits"],
     "profile": {
       "Best For": "Black & White"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR100",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 2,
+    "shadow": 2,
+    "sharpness": 1,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-2/3 EV",
+    "draftWhy": "Black-and-white night: maximum contrast and underexposure for pools of light."
   },
   {
     "id": "campfire",
@@ -3524,7 +4096,20 @@ window.RECIPES = [
     "goodFor": ["Campfires", "Cabins", "Family gatherings", "Lanterns"],
     "profile": {
       "Best For": "Firelight"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Incandescent",
+    "wbShiftRed": 5,
+    "wbShiftBlue": -3,
+    "highlight": -1,
+    "shadow": -1,
+    "color": 1,
+    "sharpness": -1,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Gentle firelight for faces: softer tones than Campfire Nights, warmth kept with the red shift."
   },
   {
     "id": "festival-lights",
@@ -3541,7 +4126,20 @@ window.RECIPES = [
     "goodFor": ["Carnivals", "Fireworks", "Holiday lights", "Concerts"],
     "profile": {
       "Best For": "Events"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 1,
+    "wbShiftBlue": -1,
+    "highlight": -1,
+    "shadow": 1,
+    "color": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (1600-6400)",
+    "exposureCompensation": "-2/3 EV",
+    "draftWhy": "Vibrant colour at night: Velvia already saturates, so Color 0 and underexposure to protect lights."
   },
   {
     "id": "blue-hour",
@@ -3558,7 +4156,20 @@ window.RECIPES = [
     "goodFor": ["Waterfronts", "Skylines", "Bridges", "Coastal scenes"],
     "profile": {
       "Best For": "Twilight"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Daylight",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 2,
+    "highlight": -1,
+    "shadow": 0,
+    "color": 1,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Cool blues with soft orange city lights: Daylight WB keeps the sunset warmth, blue shift for the sky."
   },
   {
     "id": "twilight-city",
@@ -3575,6 +4186,19 @@ window.RECIPES = [
     "goodFor": ["Architecture", "Skylines", "Evening walks", "Travel"],
     "profile": {
       "Best For": "Evening Architecture"
-    }
+    },
+    "drafted": true,
+    "dynamicRange": "DR200",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": -1,
+    "shadow": -1,
+    "color": 0,
+    "sharpness": 0,
+    "noiseReduction": -2,
+    "iso": "Auto (800-3200)",
+    "exposureCompensation": "0 EV",
+    "draftWhy": "Neutral and open for fading light: Provia with softened tones."
   }
 ];

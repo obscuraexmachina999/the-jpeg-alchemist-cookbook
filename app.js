@@ -68,7 +68,12 @@
     "Pro Neg Std": "g-pro-neg-std", "Provia": "g-provia", "Sepia": "g-sepia", "Velvia": "g-velvia" };
   const GUIDE = window.GUIDE || [];
   const COLLECTIONS = window.COLLECTIONS || [];
-  const isIdea = r => r.concept && !r.draft;
+  // Status: tested (from the book) · drafted (starting settings, not yet tested) · idea (no settings yet)
+  const isDrafted = r => !!r.drafted && !r.draft;
+  const isIdea = r => !!r.concept && !r.draft && !r.drafted;
+  const statusRank = r => isIdea(r) ? 2 : isDrafted(r) ? 1 : 0;
+  const pill = r => r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>'
+    : isDrafted(r) ? '<span class="pill drafted" title="Drafted starting settings, not yet tested">Drafted</span>' : r.base ? '<span class="pill base">Base</span>' : "";
   // The base recipe for a film simulation, e.g. "Velvia" -> "base-velvia"
   const baseFor = sim => SIM_GUIDE[sim] && window.RECIPES.find(x => x.id === SIM_GUIDE[sim].replace(/^g-/, "base-"));
   const SETTING_KEYS = ["dynamicRange", "whiteBalance", "wbShiftRed", "wbShiftBlue", "highlight", "shadow", "color", "sharpness", "noiseReduction"];
@@ -211,6 +216,7 @@
     const val = k => { const v = settingValue(r, k); return isSet(v) ? v : lacks(r, k) ? `Not on ${(r.cameras || [])[0] || "this camera"}` : ""; };
     const lines = [`Recipe Name: ${r.name}`];
     if (isIdea(r)) lines.push("(Idea: settings not written yet)");
+    if (isDrafted(r)) lines.push("(Drafted starting point: not yet tested, adjust to taste)");
     TEMPLATE.forEach(([k, label]) => lines.push(`${label}: ${val(k)}`));
     EXTRAS.forEach(([k, label]) => { if (val(k)) lines.push(`${label}: ${val(k)}`); });
     lines.push("", `Lenses Used: ${(r.lenses || []).join(", ")}`, `Adjustments: ${r.adjustments || ""}`,
@@ -272,8 +278,9 @@
       return `<button type="button" class="chip" data-coll="${esc(c)}" aria-pressed="${state.collection === c}">${esc(c || "All")} <span class="chip-n">${n}</span></button>`;
     }).join("");
     renderCollInfo();
-    const ready = recipes.filter(r => !isIdea(r)).length;
-    $("#stats").textContent = `${ready} ready to shoot · ${recipes.length - ready} ideas with settings to come · ${colls.length} collections`;
+    const drafted = recipes.filter(isDrafted).length, ideas = recipes.filter(isIdea).length;
+    $("#stats").textContent = [`${recipes.length - drafted - ideas} tested`, drafted && `${drafted} drafted, needs testing`,
+      ideas && `${ideas} ideas with settings to come`, `${colls.length} collections`].filter(Boolean).join(" · ");
   }
 
   function filtered() {
@@ -284,8 +291,7 @@
       if (sensor && r.sensor !== sensor) return false;
       const body = $("#filterBody").value;
       if (body && !(r.cameras || []).some(c => c.toLowerCase() === body.toLowerCase())) return false;
-      if (status === "ready" && isIdea(r)) return false;
-      if (status === "idea" && !isIdea(r)) return false;
+      if (status && status !== ["ready", "drafted", "idea"][statusRank(r)]) return false;
       if (state.collection && (r.draft ? "My drafts" : r.collection) !== state.collection) return false;
       if (q) {
         const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.processor, r.credit, r.bestFor, r.notes, r.adjustments, r.tagline, r.collection,
@@ -302,7 +308,7 @@
     const book = (a, b) => order.get(a.id) - order.get(b.id);
     list.sort({
       book,
-      ready: (a, b) => (isIdea(a) - isIdea(b)) || book(a, b),
+      ready: (a, b) => (statusRank(a) - statusRank(b)) || book(a, b),
       name,
       sim: (a, b) => a.filmSimulation.localeCompare(b.filmSimulation) || name(a, b),
       favs: (a, b) => (state.favs.has(b.id) - state.favs.has(a.id)) || name(a, b)
@@ -491,7 +497,7 @@
         <button type="button" class="icon-btn fav" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}"
           aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <div class="card-body">
-          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : r.base ? '<span class="pill base">Base</span>' : ""}</h2>
+          <h2 class="card-title"><span>${esc(r.name)}</span>${pill(r)}</h2>
           <p class="card-meta">${esc([simLabel(r.filmSimulation), (r.cameras || [])[0] || r.sensor, r.collection].filter(Boolean).join(" · "))}</p>
           ${r.tagline || r.bestFor ? `<p class="card-meta clamp">${esc(r.tagline || r.bestFor)}</p>` : ""}
           ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
@@ -533,12 +539,13 @@
       </div>
       ${gallery(r)}
       <div class="detail-content">
-        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : r.base ? '<span class="pill base">Base</span>' : ""}</h2>
+        <h2>${esc(r.name)} ${pill(r)}</h2>
         <p class="detail-sub">${[r.collection ? `${esc(r.collection)} collection` : "", credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
         ${r.tagline ? `<p class="tagline">${esc(r.tagline)}</p>` : ""}
         ${r.base ? `<p class="base-note">This is a <b>base recipe</b>: ${esc(simLabel(r.filmSimulation))} straight out of the camera, with every tone adjustment at 0 and white balance on Auto. The other recipes are built on top of it.</p>` : ""}
         ${!r.base && baseFor(r.filmSimulation) ? `<p class="built-on">Built on <button type="button" class="linkish" data-open="${baseFor(r.filmSimulation).id}">${esc(baseFor(r.filmSimulation).name)}</button></p>` : ""}
         ${isIdea(r) ? `<p class="idea-note">This recipe is an idea from the cookbook: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
+        ${isDrafted(r) ? `<p class="drafted-note"><b>Drafted starting point.</b> The cookbook describes this look but gives no settings, so these were drafted from its description and the ${esc(simLabel(r.filmSimulation))} base. They haven't been tested on a camera yet: shoot a few frames, then tap <b>Test and adjust</b> to save your version.${r.draftWhy ? `<span class="why">${esc(r.draftWhy)}</span>` : ""}</p>` : ""}
         <dl class="settings">${rows}</dl>
         <p class="body-note">${esc(BODY_NOTE)}${bodyLine(r) ? `: <b>${esc(bodyLine(r))}</b>` : "."}</p>
         ${section("Lenses Used", (r.lenses || []).length ? chips(r.lenses) + para(r.lensNote) : "")}
@@ -563,7 +570,7 @@
         <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
         ${r.draft ? "" : `<button type="button" class="btn" data-share="${esc(r.id)}">Copy link</button>`}
         <span class="spacer"></span>
-        ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">${isIdea(r) ? "Write the settings" : "Use as starting point"}</button>`}
+        ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">${isIdea(r) ? "Write the settings" : isDrafted(r) ? "Test and adjust" : "Use as starting point"}</button>`}
       </div>`;
     const dlg = $("#detail");
     if (!dlg.open) dlg.showModal();
@@ -588,7 +595,7 @@
       const b = baseFor(recipe.filmSimulation);
       if (b) SETTING_KEYS.forEach(k => { if (r[k] === undefined && b[k] !== undefined) r[k] = b[k]; });
     }
-    if (asCopy) { delete r.concept; delete r.base; delete r.guide; if (recipe.base) r.name = `${simLabel(recipe.filmSimulation)}: my recipe`; }
+    if (asCopy) { delete r.concept; delete r.drafted; delete r.draftWhy; delete r.base; delete r.guide; if (recipe.base) r.name = `${simLabel(recipe.filmSimulation)}: my recipe`; }
     // cookbook-only fields aren't in the form: carry them into the draft
     const CARRY = ["collection", "tagline", "palette", "contrast", "character", "goodFor", "lighting", "strengths", "avoid",
       "avoidNote", "lensNote", "compare", "howto", "ratings", "story", "profile"];

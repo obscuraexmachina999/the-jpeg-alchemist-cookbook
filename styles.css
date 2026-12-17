@@ -391,6 +391,9 @@ textarea { resize: vertical; min-height: 4.5rem; }
 }
 
 /* Base recipes and encyclopedia links */
+.pill.drafted { background: #2e2540; color: #c9b4f0; }
+.drafted-note { background: #1f1a2b; border: 1px solid #3c3152; color: #ddd0f2; border-radius: 10px; padding: .7rem .9rem; margin: 0 0 1rem; font-size: .92rem; }
+.drafted-note .why { display: block; margin-top: .4rem; color: #b8a9d4; font-style: italic; }
 .pill.base { background: #233024; color: #a9d6a1; }
 .base-note { background: #1b261c; border: 1px solid #2f4530; color: #cfe6ca; border-radius: 10px; padding: .7rem .9rem; margin: 0 0 1rem; font-size: .92rem; }
 .built-on { margin: -.4rem 0 1rem; color: var(--muted); font-size: .92rem; }
