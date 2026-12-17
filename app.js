@@ -100,7 +100,7 @@
     { key: "body", label: "Camera body", type: "body" },
     { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
     { key: "processor", label: "Processor", type: "select", options: ["", ...PROCESSORS] },
-    { key: "otherCameras", label: "Also works on (comma separated)", list: true, full: true, ph: "e.g. X-T4, X100V" },
+    { key: "otherCameras", label: "Also works on", type: "bodies" },
     { group: "Photos", note: "The first photo is the cover on the recipe card." },
     { key: "photos", type: "photos" },
     { group: "Settings", note: `${BODY_NOTE}.` },
@@ -705,6 +705,7 @@
         : f.key === "otherCameras" ? cams.slice(1).join(", ")
         : f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
       if (f.type === "lenses") return lensPicker(r.lenses || []);
+      if (f.type === "bodies") return bodiesPicker(cams.slice(1));
       if (f.type === "photos") return `<div class="full photo-field">
         <div class="photo-strip" id="photoStrip"></div>
         <label class="drop" id="photoDrop">
@@ -786,6 +787,21 @@
     </div>`;
   }
 
+  // "Also works on": tick boxes for every body, grouped by sensor, your cameras first.
+  function bodiesPicker(current) {
+    const chosen = new Set(current.map(c => (findBody(c) || { model: c }).model.toLowerCase()));
+    const box = m => `<label class="lchip"><input type="checkbox" name="otherCameras" value="${esc(m)}"${chosen.has(m.toLowerCase()) ? " checked" : ""}><span>${esc(m)}</span></label>`;
+    const owned = myBodies().map(b => b.name).filter(findBody);
+    const unknown = current.filter(c => !findBody(c));
+    const group = (label, models) => models.length ? `<div class="bp-group"><span class="bp-label">${esc(label)}</span><div class="lens-chips">${models.map(box).join("")}</div></div>` : "";
+    return `<details class="full body-pick"${current.length ? " open" : ""}>
+      <summary><span class="lp-label">Also works on</span> <span class="bp-count">${current.length ? `${current.length} selected` : "Tap to choose cameras"}</span></summary>
+      ${group("Your cameras", owned)}
+      ${SENSOR_GROUPS.map(g => group(g.sensor, g.bodies.map(([m]) => m).filter(m => !owned.includes(m)))).join("")}
+      ${group("Other", unknown)}
+    </details>`;
+  }
+
   function applyBodyLimits() {
     const f = $("#editorForm");
     const limited = LIMITED_SENSORS.has(f.sensor.value);
@@ -822,7 +838,7 @@
       if (state.editPhotos.length > 1) r.photos = state.editPhotos.slice(1);
     }
     const list = v => (v ?? "").toString().split(",").map(x => x.trim()).filter(Boolean);
-    const cameras = [data.get("body"), ...list(data.get("otherCameras"))].filter(Boolean);
+    const cameras = [data.get("body"), ...data.getAll("otherCameras")].filter(Boolean);
     if (cameras.length) r.cameras = [...new Set(cameras)];
     const lenses = [...data.getAll("lenses"), ...list(data.get("lensesOther"))];
     if (lenses.length) r.lenses = [...new Set(lenses)];
@@ -985,6 +1001,11 @@
     img.alt = img.alt.replace(/photo \d+/, `photo ${+t.dataset.photo + 1}`);
     $("#detailBody").querySelectorAll("[data-photo]").forEach(b => b.setAttribute("aria-pressed", b === t));
   });
+  $("#editorForm").addEventListener("change", e => {
+    if (e.target.name !== "otherCameras") return;
+    const n = $("#editorForm").querySelectorAll("[name=otherCameras]:checked").length;
+    $("#editorForm .bp-count").textContent = n ? `${n} selected` : "Tap to choose cameras";
+  });
   $("#editorForm").addEventListener("input", e => {
     if (["filmSimulation", "whiteBalance", "iso"].includes(e.target.name)) updatePreview();
     if (e.target.name === "body") {
@@ -1126,7 +1147,7 @@
   // ── API for community-ui.js ─────────────────────────────────
   window.CookBook = Object.assign(window.CookBook || {}, {
     state, all, byId, esc, toast, copy, showView, openDetail, closeDetail, buildFilters, render,
-    simLabel, photosOf, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
+    simLabel, photosOf, bodyOptions, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
     // Replace local data (after a sync merge) without triggering another sync.
     setLocal({ favs, drafts, lenses, deleted }) {
       const quiet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };

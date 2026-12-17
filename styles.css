@@ -296,6 +296,13 @@ a.btn { display: inline-block; text-decoration: none; }
 .muted { color: var(--muted); font-size: .9rem; }
 .linkish { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
+/* "Also works on" camera picker in the editor */
+.body-pick { border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; }
+.body-pick summary { cursor: pointer; display: flex; gap: .6rem; align-items: baseline; }
+.body-pick .bp-count { font-size: .85rem; color: var(--accent); }
+.bp-group { margin-top: .7rem; display: grid; gap: .35rem; }
+.bp-label { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+
 /* Lens picker in the editor */
 .lens-pick { display: grid; gap: .5rem; }
 .lp-label { font-size: .85rem; color: var(--muted); }
