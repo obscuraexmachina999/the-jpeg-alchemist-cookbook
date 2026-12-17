@@ -234,7 +234,7 @@
   };
   const mergeLenses = (a, b) => {
     const seen = new Set(), out = [];
-    for (const l of [...(a || []), ...(b || [])]) { const k = (l.name || "").toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push(l); } }
+    for (const l of [...(a || []), ...(b || [])]) { const k = `${l.kind || "lens"}:${(l.name || "").toLowerCase()}`; if (l.name && !seen.has(k)) { seen.add(k); out.push(l); } }
     return out;
   };
   async function syncNow() {
@@ -278,7 +278,7 @@
     const termsLinks = `<a href="#legal/terms" target="_blank">Terms of Service</a>, <a href="#legal/privacy" target="_blank">Privacy Policy</a> and <a href="#legal/guidelines" target="_blank">Community Guidelines</a>`;
     root.innerHTML = `
       <section class="intro"><h1>${authTab === "signup" ? "Join the CookBook" : authTab === "reset" ? "Reset your password" : "Welcome back"}</h1>
-        <p>An account lets you back up your drafts, favourites and lenses, share your recipes, post photos to the feed and join the forum. Browsing stays free and open without one.</p></section>
+        <p>An account lets you back up your drafts, favourites and gear, share your recipes, post photos to the feed and join the forum. Browsing stays free and open without one.</p></section>
       <div class="auth-card">
         <div class="seg" role="tablist">
           <button type="button" role="tab" data-auth-tab="signin" aria-selected="${authTab === "signin"}">Sign in</button>
@@ -359,7 +359,6 @@
   }
 
   const THEMES = [["midnight", "Midnight"], ["darkroom", "Darkroom red"], ["velvia", "Velvia"], ["chrome", "Classic Chrome"], ["acros", "Acros"], ["astia", "Astia"]];
-  const BODIES = () => ((window.CAMERA_DB && CAMERA_DB.SENSORS) || []).flatMap(s => s.bodies.map(b => b[0]));
 
   function renderSettings(root) {
     const m = me();
@@ -385,10 +384,9 @@
           <label>About me<textarea name="bio" rows="5" maxlength="1500" placeholder="What you shoot, how you got into it, the looks you love…">${esc(m.bio || "")}</textarea>
             <small class="field-note"><span id="bioCount">${(m.bio || "").length}</span>/1500</small></label>
           <div class="two">
-            <label>Main camera<input name="camera" maxlength="60" list="bodyList" value="${esc(m.camera || "")}" placeholder="e.g. X100VI"></label>
+            <label>Main camera<select name="camera"><option value="">Choose your camera…</option>${CB.bodyOptions(m.camera || "")}</select></label>
             <label>Location<input name="location" maxlength="80" value="${esc(m.location || "")}" placeholder="e.g. Pacific Northwest"></label>
           </div>
-          <datalist id="bodyList">${BODIES().map(b => `<option value="${esc(b)}">`).join("")}</datalist>
           <fieldset class="themes"><legend>Profile colours</legend>
             ${THEMES.map(([v, n]) => `<label class="theme-swatch" data-theme="${v}"><input type="radio" name="theme" value="${v}" ${m.theme === v ? "checked" : ""}><span>${n}</span></label>`).join("")}
           </fieldset>

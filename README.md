@@ -28,7 +28,7 @@ Every recipe records the body it was written on. Recipes written on older bodies
 - **Favourites** saved in the visitor's browser
 - **Photos**: upload your own sample photos to any recipe. The first is the card's cover and the recipe page has a gallery
 - **Camera bodies**: every Fujifilm body with in-camera film simulations, grouped by sensor, with its processor (see `cameras.js`). Picking a body fills in the sensor and processor, and visitors can filter recipes by body or sensor
-- **My lenses** tab: each visitor keeps a list of the lenses they own (saved in their browser). Those lenses show up as one-tap picks under "Lenses Used" in the recipe form, and each lens links to the recipes that use it
+- **My gear** tab: each visitor keeps a list of the cameras and lenses they own (saved in their browser, and synced when signed in). Their cameras are listed first in the camera pickers, and the first one is preselected for new recipes. Their lenses show up as one-tap picks under "Lenses Used" in the recipe form. Each item links to the recipes that use it
 - **New recipe** form: visitors can draft their own recipes or tweak one of yours ("Use as starting point"). Drafts stay in their browser.
 - **Accounts and community** (once switched on, see below):
   - sign up and sign in, with password reset
@@ -37,7 +37,7 @@ Every recipe records the body it was written on. Recipes written on older bodies
   - a photo **Feed** with up to 4 photos per post, recipe tags, likes and comments
   - a **Forum** with categories, including **Places to shoot** (place name, region, best time, map link)
   - **sharing** a draft recipe with everyone, which adds it to the Community collection
-  - **sync** of drafts, favourites and lenses across devices
+  - **sync** of drafts, favourites and gear (cameras and lenses) across devices
   - reporting, an admin moderation panel, data export and account deletion
   - **legal pages**: Terms, Privacy, Community Guidelines, Copyright/DMCA, Cookies and Disclaimer
 

@@ -272,7 +272,13 @@ a.btn { display: inline-block; text-decoration: none; }
 .badge { font-size: .72rem; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink); line-height: 1.3rem; text-align: center; }
 .badge:empty { display: none; }
 
-/* My lenses */
+/* My gear */
+.gear-sec { margin-top: 1.4rem; }
+.gear-sec .lens-head { margin-bottom: .7rem; }
+.lens-form select { width: 100%; }
+.lens .gear-spec { font-size: .8rem; letter-spacing: .02em; }
+.lens .pill { vertical-align: middle; margin-left: .3rem; background: #3b2d14; color: var(--accent); }
+.lens.editing .gear-name { align-self: center; }
 .lens-form { display: grid; grid-template-columns: 2fr 1.4fr auto; gap: .7rem; align-items: end; max-width: 52rem; }
 .lens-form label { display: grid; gap: .3rem; font-size: .85rem; color: var(--muted); }
 .lens-form textarea { min-height: 0; resize: none; field-sizing: content; max-height: 10rem; }
@@ -289,6 +295,13 @@ a.btn { display: inline-block; text-decoration: none; }
 .lens-actions .btn { padding: .4rem .75rem; font-size: .9rem; }
 .muted { color: var(--muted); font-size: .9rem; }
 .linkish { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+/* "Also works on" camera picker in the editor */
+.body-pick { border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; }
+.body-pick summary { cursor: pointer; display: flex; gap: .6rem; align-items: baseline; }
+.body-pick .bp-count { font-size: .85rem; color: var(--accent); }
+.bp-group { margin-top: .7rem; display: grid; gap: .35rem; }
+.bp-label { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 
 /* Lens picker in the editor */
 .lens-pick { display: grid; gap: .5rem; }

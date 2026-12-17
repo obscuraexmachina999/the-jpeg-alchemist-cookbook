@@ -100,7 +100,7 @@
     { key: "body", label: "Camera body", type: "body" },
     { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
     { key: "processor", label: "Processor", type: "select", options: ["", ...PROCESSORS] },
-    { key: "otherCameras", label: "Also works on (comma separated)", list: true, full: true, ph: "e.g. X-T4, X100V" },
+    { key: "otherCameras", label: "Also works on", type: "bodies" },
     { group: "Photos", note: "The first photo is the cover on the recipe card." },
     { key: "photos", type: "photos" },
     { group: "Settings", note: `${BODY_NOTE}.` },
@@ -285,11 +285,17 @@
   }
 
   // <optgroup> per sensor, newest first.
-  function bodyOptions(selected = "") {
+  function bodyOptions(selected = "", { mine = true } = {}) {
     const known = findBody(selected);
     const extra = selected && !known ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
-    return extra + SENSOR_GROUPS.map(g => `<optgroup label="${esc(g.sensor)} · ${esc(g.detail)}">${g.bodies.map(([m]) =>
-      `<option value="${esc(m)}"${known && known.model === m ? " selected" : ""}>${esc(m)}</option>`).join("")}</optgroup>`).join("");
+    // Your cameras (from My gear) first; the selection is marked there so the select shows it once.
+    const owned = mine ? myBodies().map(b => b.name).filter(findBody) : [];
+    const sel = m => known && known.model === m;
+    const inOwned = owned.some(sel);
+    const yours = owned.length ? `<optgroup label="Your cameras">${owned.map(m =>
+      `<option value="${esc(m)}"${sel(m) ? " selected" : ""}>${esc(m)}</option>`).join("")}</optgroup>` : "";
+    return extra + yours + SENSOR_GROUPS.map(g => `<optgroup label="${esc(g.sensor)} · ${esc(g.detail)}">${g.bodies.map(([m]) =>
+      `<option value="${esc(m)}"${sel(m) && !inOwned ? " selected" : ""}>${esc(m)}</option>`).join("")}</optgroup>`).join("");
   }
 
   function buildFilters() {
@@ -379,40 +385,71 @@
     }).join("");
   }
 
-  // ── My lenses ───────────────────────────────────────────────
-  const saveLenses = () => { save(LS_LENSES, state.lenses); $("#lensCount").textContent = state.lenses.length || ""; };
+  // ── My gear ──────────────────────────────────────────────
+  // Cameras and lenses share one list (stored and synced under fsr:lenses so existing
+  // lists and accounts carry over). Cameras have kind: "body"; anything else is a lens.
+  const isBody = g => g.kind === "body";
+  function myBodies() { return state.lenses.filter(isBody); }
+  function myLenses() { return state.lenses.filter(g => !isBody(g)); }
+  const gearId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const gearCount = () => { $("#lensCount").textContent = state.lenses.length || ""; };
+  const saveLenses = () => { save(LS_LENSES, state.lenses); gearCount(); };
   const lensUses = name => all().filter(r => (r.lenses || []).some(l => l.toLowerCase() === name.toLowerCase())).length;
+  const bodyUses = name => all().filter(r => (r.cameras || []).some(c => c.toLowerCase() === name.toLowerCase())).length;
+
+  function gearItem(g) {
+    const body = isBody(g);
+    const what = body ? "camera" : "lens";
+    if (g.id === state.editingLens) return `
+      <li class="lens editing">
+        ${body ? `<b class="gear-name">${esc(g.name)}</b>` : `<input data-lens-name value="${esc(g.name)}" aria-label="Lens name">`}
+        <input data-lens-note value="${esc(g.note || "")}" placeholder="Note (optional)" aria-label="Note">
+        <div class="lens-actions"><button type="button" class="btn btn-primary" data-lens-save="${g.id}">Save</button>
+        <button type="button" class="btn" data-lens-cancel>Cancel</button></div>
+      </li>`;
+    const n = body ? bodyUses(g.name) : lensUses(g.name);
+    const info = body ? findBody(g.name) : null;
+    const spec = info ? [info.sensor, info.processor].filter(Boolean).join(" · ") : "";
+    const list = body ? myBodies() : null;
+    return `
+      <li class="lens">
+        <div><b>${esc(g.name)}</b>${body && list[0] === g ? ' <span class="pill">Main</span>' : ""}
+          ${spec ? `<p class="gear-spec">${esc(spec)}</p>` : ""}${g.note ? `<p>${esc(g.note)}</p>` : ""}</div>
+        <div class="lens-actions">
+          ${n ? `<button type="button" class="linkish" data-${body ? "body" : "lens"}-recipes="${esc(g.name)}">${n} recipe${n === 1 ? "" : "s"}</button>` : '<span class="muted">No recipes yet</span>'}
+          ${body && list[0] !== g ? `<button type="button" class="btn" data-body-main="${g.id}">Make main</button>` : ""}
+          <button type="button" class="btn" data-lens-edit="${g.id}" aria-label="Edit ${esc(g.name)}">Edit</button>
+          <button type="button" class="btn" data-lens-remove="${g.id}" aria-label="Remove ${what} ${esc(g.name)}">Remove</button>
+        </div>
+      </li>`;
+  }
 
   function renderLenses() {
-    $("#lensCount").textContent = state.lenses.length || "";
-    $("#lensList").innerHTML = state.lenses.length ? state.lenses.map(l => {
-      if (l.id === state.editingLens) return `
-        <li class="lens editing">
-          <input data-lens-name value="${esc(l.name)}" aria-label="Lens name">
-          <input data-lens-note value="${esc(l.note || "")}" placeholder="Note (optional)" aria-label="Note">
-          <div class="lens-actions"><button type="button" class="btn btn-primary" data-lens-save="${l.id}">Save</button>
-          <button type="button" class="btn" data-lens-cancel>Cancel</button></div>
-        </li>`;
-      const n = lensUses(l.name);
-      return `
-        <li class="lens">
-          <div><b>${esc(l.name)}</b>${l.note ? `<p>${esc(l.note)}</p>` : ""}</div>
-          <div class="lens-actions">
-            ${n ? `<button type="button" class="linkish" data-lens-recipes="${esc(l.name)}">${n} recipe${n === 1 ? "" : "s"}</button>` : '<span class="muted">No recipes yet</span>'}
-            <button type="button" class="btn" data-lens-edit="${l.id}">Edit</button>
-            <button type="button" class="btn" data-lens-remove="${l.id}">Remove</button>
-          </div>
-        </li>`;
-    }).join("") : `<li class="empty">No lenses yet. Add the ones in your bag above.</li>`;
+    gearCount();
+    const sel = $("#bodyInput"), keep = sel.value;
+    sel.innerHTML = `<option value="">Choose your camera…</option>${bodyOptions(keep, { mine: false })}`;
+    const bodies = myBodies(), lenses = myLenses();
+    $("#bodyList").innerHTML = bodies.length ? bodies.map(gearItem).join("")
+      : `<li class="empty">No cameras yet. Pick the bodies you shoot with above.</li>`;
+    $("#lensList").innerHTML = lenses.length ? lenses.map(gearItem).join("")
+      : `<li class="empty">No lenses yet. Add the ones in your bag above.</li>`;
     $("#copyLensesBtn").hidden = !state.lenses.length;
+  }
+
+  function addBody(name, note) {
+    if (!name) return;
+    if (myBodies().some(b => b.name.toLowerCase() === name.toLowerCase())) { toast("Already in your cameras"); return; }
+    state.lenses.push({ id: gearId(), kind: "body", name, note });
+    saveLenses(); renderLenses(); buildFilters();
+    toast(`Added ${name}`);
   }
 
   function addLenses(text, note) {
     const names = text.split(/[\n;]+/).map(x => x.trim()).filter(Boolean);
     let added = 0;
     names.forEach(name => {
-      if (state.lenses.some(l => l.name.toLowerCase() === name.toLowerCase())) return;
-      state.lenses.push({ id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, note: names.length === 1 ? note : "" });
+      if (myLenses().some(l => l.name.toLowerCase() === name.toLowerCase())) return;
+      state.lenses.push({ id: gearId(), name, note: names.length === 1 ? note : "" });
       added++;
     });
     saveLenses(); renderLenses();
@@ -425,17 +462,25 @@
     const old = l.name;
     Object.assign(l, { name, note });
     // keep your drafts pointing at the renamed lens
-    state.drafts.forEach(d => { if (d.lenses) d.lenses = d.lenses.map(x => x.toLowerCase() === old.toLowerCase() ? name : x); });
-    save(LS_DRAFTS, state.drafts);
+    if (!isBody(l) && old !== name) {
+      state.drafts.forEach(d => { if (d.lenses) d.lenses = d.lenses.map(x => x.toLowerCase() === old.toLowerCase() ? name : x); });
+      save(LS_DRAFTS, state.drafts);
+    }
     state.editingLens = null;
     saveLenses(); renderLenses();
   }
 
-  const VIEWS = ["recipes", "feed", "forum", "lenses", "guide", "about", "account", "profile", "legal"];
+  function gearAsText() {
+    const line = g => g.note ? `${g.name} (${g.note})` : g.name;
+    const b = myBodies(), l = myLenses();
+    return [b.length && ["Cameras", ...b.map(line)].join("\n"), l.length && ["Lenses", ...l.map(line)].join("\n")].filter(Boolean).join("\n\n");
+  }
+
+  const VIEWS = ["recipes", "feed", "forum", "gear", "guide", "about", "account", "profile", "legal"];
   // Which view a URL hash belongs to ("" = a recipe or nothing).
-  const hashView = h => /^#g-/.test(h) ? "guide" : h === "#about" ? "about" : h === "#feed" ? "feed"
+  const hashView = h => /^#g-/.test(h) ? "guide" : h === "#about" ? "about" : h === "#gear" ? "gear" : h === "#feed" ? "feed"
     : /^#(forum|t\/)/.test(h) ? "forum" : h === "#account" ? "account" : /^#u\//.test(h) ? "profile" : /^#legal/.test(h) ? "legal" : "";
-  const VIEW_HASH = { about: "#about", feed: "#feed", forum: "#forum", account: "#account" };
+  const VIEW_HASH = { about: "#about", gear: "#gear", feed: "#feed", forum: "#forum", account: "#account" };
   function showView(view, { fromTab = false } = {}) {
     VIEWS.forEach(v => { const el = $(`#view${v[0].toUpperCase()}${v.slice(1)}`); if (el) el.hidden = v !== view; });
     const tab = view === "profile" || view === "legal" ? "" : view;
@@ -443,7 +488,7 @@
     const hv = hashView(location.hash);
     if (hv && hv !== view) history.replaceState(null, "", location.pathname + location.search);
     if (VIEW_HASH[view] && (fromTab || !hv)) history.replaceState(null, "", VIEW_HASH[view]);
-    if (view === "lenses") renderLenses();
+    if (view === "gear") renderLenses();
     if (view === "guide") renderGuidePage();
     if (window.CookBook && CookBook.onView) CookBook.onView(view);
     window.scrollTo({ top: 0 });
@@ -660,6 +705,7 @@
         : f.key === "otherCameras" ? cams.slice(1).join(", ")
         : f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
       if (f.type === "lenses") return lensPicker(r.lenses || []);
+      if (f.type === "bodies") return bodiesPicker(cams.slice(1));
       if (f.type === "photos") return `<div class="full photo-field">
         <div class="photo-strip" id="photoStrip"></div>
         <label class="drop" id="photoDrop">
@@ -689,6 +735,11 @@
       return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
     }).join("");
     state.editPhotos = photosOf(r);
+    const ef = $("#editorForm"), main = myBodies().map(b => b.name).find(findBody);
+    if (main && !ef.body.value && !(r.cameras || []).length && !r.sensor) {
+      ef.body.value = main;
+      ef.body.dispatchEvent(new Event("input", { bubbles: true }));   // fills sensor and processor
+    }
     setTimeout(applyBodyLimits);
     renderPhotoStrip();
     updatePreview();
@@ -724,16 +775,31 @@
   const exportName = (id, i) => `images/${id}-${i + 1}.jpg`;
 
   function lensPicker(current) {
-    const kit = state.lenses.map(l => l.name);
+    const kit = myLenses().map(l => l.name);
     const inKit = n => kit.some(k => k.toLowerCase() === n.toLowerCase());
     const others = current.filter(n => !inKit(n));
     const chosen = new Set(current.map(n => n.toLowerCase()));
     return `<div class="full lens-pick">
       <span class="lp-label">Lenses Used</span>
       ${kit.length ? `<div class="lens-chips">${kit.map(n => `<label class="lchip"><input type="checkbox" name="lenses" value="${esc(n)}"${chosen.has(n.toLowerCase()) ? " checked" : ""}><span>${esc(n)}</span></label>`).join("")}</div>`
-        : `<p class="lp-empty">Add your lenses in <button type="button" class="linkish" data-goto-lenses>My lenses</button> to pick them here with one tap.</p>`}
+        : `<p class="lp-empty">Add your lenses in <button type="button" class="linkish" data-goto-lenses>My gear</button> to pick them here with one tap.</p>`}
       <input type="text" name="lensesOther" placeholder="${kit.length ? "Other lenses (comma separated)" : "Lenses (comma separated)"}" value="${esc(others.join(", "))}" aria-label="Other lenses">
     </div>`;
+  }
+
+  // "Also works on": tick boxes for every body, grouped by sensor, your cameras first.
+  function bodiesPicker(current) {
+    const chosen = new Set(current.map(c => (findBody(c) || { model: c }).model.toLowerCase()));
+    const box = m => `<label class="lchip"><input type="checkbox" name="otherCameras" value="${esc(m)}"${chosen.has(m.toLowerCase()) ? " checked" : ""}><span>${esc(m)}</span></label>`;
+    const owned = myBodies().map(b => b.name).filter(findBody);
+    const unknown = current.filter(c => !findBody(c));
+    const group = (label, models) => models.length ? `<div class="bp-group"><span class="bp-label">${esc(label)}</span><div class="lens-chips">${models.map(box).join("")}</div></div>` : "";
+    return `<details class="full body-pick"${current.length ? " open" : ""}>
+      <summary><span class="lp-label">Also works on</span> <span class="bp-count">${current.length ? `${current.length} selected` : "Tap to choose cameras"}</span></summary>
+      ${group("Your cameras", owned)}
+      ${SENSOR_GROUPS.map(g => group(g.sensor, g.bodies.map(([m]) => m).filter(m => !owned.includes(m)))).join("")}
+      ${group("Other", unknown)}
+    </details>`;
   }
 
   function applyBodyLimits() {
@@ -772,7 +838,7 @@
       if (state.editPhotos.length > 1) r.photos = state.editPhotos.slice(1);
     }
     const list = v => (v ?? "").toString().split(",").map(x => x.trim()).filter(Boolean);
-    const cameras = [data.get("body"), ...list(data.get("otherCameras"))].filter(Boolean);
+    const cameras = [data.get("body"), ...data.getAll("otherCameras")].filter(Boolean);
     if (cameras.length) r.cameras = [...new Set(cameras)];
     const lenses = [...data.getAll("lenses"), ...list(data.get("lensesOther"))];
     if (lenses.length) r.lenses = [...new Set(lenses)];
@@ -935,6 +1001,11 @@
     img.alt = img.alt.replace(/photo \d+/, `photo ${+t.dataset.photo + 1}`);
     $("#detailBody").querySelectorAll("[data-photo]").forEach(b => b.setAttribute("aria-pressed", b === t));
   });
+  $("#editorForm").addEventListener("change", e => {
+    if (e.target.name !== "otherCameras") return;
+    const n = $("#editorForm").querySelectorAll("[name=otherCameras]:checked").length;
+    $("#editorForm .bp-count").textContent = n ? `${n} selected` : "Tap to choose cameras";
+  });
   $("#editorForm").addEventListener("input", e => {
     if (["filmSimulation", "whiteBalance", "iso"].includes(e.target.name)) updatePreview();
     if (e.target.name === "body") {
@@ -1000,6 +1071,13 @@
     const m = $("#guideArticle mark");
     if (m) m.scrollIntoView({ block: "center" });
   });
+  $("#bodyForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const sel = $("#bodyInput");
+    if (!sel.value) return sel.focus();
+    addBody(sel.value, $("#bodyNote").value.trim());
+    sel.value = ""; $("#bodyNote").value = "";
+  });
   $("#lensForm").addEventListener("submit", e => {
     e.preventDefault();
     const t = $("#lensInput");
@@ -1010,33 +1088,48 @@
   $("#lensInput").addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#lensForm").requestSubmit(); }
   });
-  $("#lensList").addEventListener("click", e => {
+  const gearClick = e => {
     const t = e.target.closest("button");
     if (!t) return;
     const d = t.dataset;
-    if (d.lensEdit) { state.editingLens = d.lensEdit; renderLenses(); $("[data-lens-name]").focus(); }
+    if (d.lensEdit) { state.editingLens = d.lensEdit; renderLenses(); $(".lens.editing input").focus(); }
     else if ("lensCancel" in d) { state.editingLens = null; renderLenses(); }
     else if (d.lensSave) {
-      const li = t.closest("li");
-      renameLens(d.lensSave, li.querySelector("[data-lens-name]").value.trim(), li.querySelector("[data-lens-note]").value.trim());
+      const li = t.closest("li"), g = state.lenses.find(x => x.id === d.lensSave);
+      const nameEl = li.querySelector("[data-lens-name]");
+      renameLens(d.lensSave, nameEl ? nameEl.value.trim() : g && g.name, li.querySelector("[data-lens-note]").value.trim());
     } else if (d.lensRemove) {
-      if (!d.armed) { d.armed = "1"; t.textContent = "Click to confirm"; return; }
+      if (!d.armed) { d.armed = "1"; t.textContent = "Tap to confirm"; return; }
+      const g = state.lenses.find(x => x.id === d.lensRemove);
       state.lenses = state.lenses.filter(l => l.id !== d.lensRemove);
-      saveLenses(); renderLenses(); toast("Lens removed");
+      saveLenses(); renderLenses();
+      if (g && isBody(g)) buildFilters();
+      toast(g && isBody(g) ? "Camera removed" : "Lens removed");
+    } else if (d.bodyMain) {
+      const g = state.lenses.find(x => x.id === d.bodyMain);
+      state.lenses = [g, ...state.lenses.filter(x => x !== g)];
+      saveLenses(); renderLenses(); buildFilters();
+      toast(`${g.name} is now your main camera`);
     } else if (d.lensRecipes) {
       showView("recipes");
       $("#search").value = d.lensRecipes; render();
       $("#count").scrollIntoView({ block: "start" });
+    } else if (d.bodyRecipes) {
+      showView("recipes");
+      $("#search").value = "";
+      buildFilters();
+      $("#filterBody").value = d.bodyRecipes; render();
+      $("#count").scrollIntoView({ block: "start" });
     }
-  });
-  $("#lensList").addEventListener("keydown", e => {
+  };
+  const gearKeys = e => {
     if (e.key === "Enter" && e.target.matches("[data-lens-name],[data-lens-note]")) e.target.closest("li").querySelector("[data-lens-save]").click();
     if (e.key === "Escape" && state.editingLens) { e.preventDefault(); state.editingLens = null; renderLenses(); }
-  });
-  $("#copyLensesBtn").addEventListener("click", () =>
-    copy(state.lenses.map(l => l.note ? `${l.name} (${l.note})` : l.name).join("\n"), "Lens list copied"));
+  };
+  ["#bodyList", "#lensList"].forEach(id => { $(id).addEventListener("click", gearClick); $(id).addEventListener("keydown", gearKeys); });
+  $("#copyLensesBtn").addEventListener("click", () => copy(gearAsText(), "Gear list copied"));
   document.addEventListener("click", e => {
-    if (e.target.closest("[data-goto-lenses]")) { $("#editor").close(); showView("lenses"); $("#lensInput").focus(); }
+    if (e.target.closest("[data-goto-lenses]")) { $("#editor").close(); showView("gear"); $("#lensInput").focus(); }
     if (e.target.closest("[data-goto-about]")) { e.preventDefault(); showView("about"); scrollTo(0, 0); }
   });
 
@@ -1045,6 +1138,7 @@
     if (/access_token=|error=/.test(id)) return;   // sign-in callback, handled by the community module
     if (window.CookBook && CookBook.route && CookBook.route(location.hash)) return;
     if (id === "about") { showView("about"); return scrollTo(0, 0); }
+    if (id === "gear" || id === "lenses") return showView("gear");
     if (id.startsWith("g-") && guideArticle(id)) return openGuide(id);
     if (id && byId(id)) openDetail(id, { push: false });
   }
@@ -1053,13 +1147,13 @@
   // ── API for community-ui.js ─────────────────────────────────
   window.CookBook = Object.assign(window.CookBook || {}, {
     state, all, byId, esc, toast, copy, showView, openDetail, closeDetail, buildFilters, render,
-    simLabel, photosOf, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
+    simLabel, photosOf, bodyOptions, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
     // Replace local data (after a sync merge) without triggering another sync.
     setLocal({ favs, drafts, lenses, deleted }) {
       const quiet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
       if (favs) { state.favs = new Set(favs); quiet(LS_FAVS, favs); }
       if (drafts) { state.drafts = drafts; quiet(LS_DRAFTS, drafts); }
-      if (lenses) { state.lenses = lenses; quiet(LS_LENSES, lenses); $("#lensCount").textContent = lenses.length || ""; }
+      if (lenses) { state.lenses = lenses; quiet(LS_LENSES, lenses); gearCount(); if (!$("#viewGear").hidden) renderLenses(); }
       if (deleted) { state.deleted = deleted; quiet(LS_DELETED, deleted); }
       buildFilters(); render();
     },
@@ -1075,6 +1169,6 @@
     if ($("#detail").open) openFromHash();
     pruneDraftPhotos();
   });
-  $("#lensCount").textContent = state.lenses.length || "";
+  gearCount();
   openFromHash();
 })();
