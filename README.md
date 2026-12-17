@@ -14,6 +14,38 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 - **Favourites** saved in the visitor's browser
 - **New recipe** form: visitors can draft their own recipes or tweak one of yours ("Use as starting point"). Drafts stay in their browser.
 
+## The recipe template
+
+Every recipe follows the same journal template, used on the recipe page, in the **New recipe** form and in **Copy settings**:
+
+```
+Recipe Name:
+FilmSim Base:
+Grain Effect:
+Color Chrome Effect:
+Color Chrome FX Blue:
+White Balance:
+White Balance Shift: Red (#) / Blue (#)
+Dynamic Range:
+Highlights:
+Shadows:
+Color:
+Sharpness:
+Clarity:
+High-ISO NR:
+Exp Comp:
+
+Lenses Used:
+Adjustments:
+
+
+Field Notes:
+
+(All values should be based on camera body)
+```
+
+Acros and Monochrome can take a colour filter: write `"Acros +Ye"`, `"Acros +R"` or `"Acros +G"` (same for Monochrome).
+
 ## Adding your recipes
 
 All recipes are in **`recipes.js`**. The three in there now are samples; replace them with your own.

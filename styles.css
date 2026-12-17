@@ -228,3 +228,10 @@ textarea { resize: vertical; min-height: 4.5rem; }
 .editor-preview { display: flex; gap: 1rem; align-items: center; margin: 0 1.25rem 1rem; }
 .editor-preview .fbox { width: 96px; flex: none; }
 .editor-preview p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+/* Recipe template */
+.settings dd.unset { color: var(--muted); font-weight: 400; }
+.body-note { color: var(--muted); font-size: .85rem; margin: -.4rem 0 .4rem; font-style: italic; }
+.body-note b { color: var(--text); font-style: normal; }
+.prose { white-space: pre-line; }
+.form-grid .group-title span { display: block; margin-top: .2rem; color: var(--muted); text-transform: none; letter-spacing: 0; font-size: .85rem; font-style: italic; }

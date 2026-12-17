@@ -9,24 +9,39 @@
   ];
   const SENSORS = ["X-Trans I", "X-Trans II", "X-Trans III", "X-Trans IV", "X-Trans V", "Bayer", "GFX"];
 
-  // Settings shown on the detail view, in the order they appear in the camera menu.
-  const SETTINGS = [
-    ["filmSimulation", "Film Simulation"],
-    ["monochromaticColor", "Monochromatic Color"],
+  // Acros and Monochrome can carry a colour filter, stored as e.g. "Acros +R".
+  const FILTERS = { Ye: "Yellow", R: "Red", G: "Green" };
+  const SIM_CHOICES = FILM_SIMS.flatMap(s => ["Acros", "Monochrome"].includes(s)
+    ? [s, ...Object.keys(FILTERS).map(f => `${s} +${f}`)] : [s]);
+  const simLabel = s => { const m = /^(.*) \+(Ye|R|G)$/.exec(s || ""); return m ? `${m[1]} + ${FILTERS[m[2]]} filter` : s; };
+  const baseSim = s => String(s || "").replace(/ \+(Ye|R|G)$/, "");
+
+  const WB_OPTIONS = ["Auto", "Auto White Priority", "Auto Ambience Priority", "Daylight", "Shade",
+    "Fluorescent 1", "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater", "Custom",
+    "2500K", "3200K", "4000K", "5000K", "5500K", "6000K", "6500K", "7500K", "10000K"];
+
+  // THE RECIPE TEMPLATE: the order used on recipe pages and in "Copy settings".
+  const TEMPLATE = [
+    ["filmSimulation", "FilmSim Base"],
     ["grain", "Grain Effect"],
     ["colorChromeEffect", "Color Chrome Effect"],
     ["colorChromeFxBlue", "Color Chrome FX Blue"],
-    ["wb", "White Balance"],
+    ["whiteBalance", "White Balance"],
+    ["wbShift", "White Balance Shift"],
     ["dynamicRange", "Dynamic Range"],
-    ["dRangePriority", "D-Range Priority"],
-    ["highlight", "Highlight"],
-    ["shadow", "Shadow"],
+    ["highlight", "Highlights"],
+    ["shadow", "Shadows"],
     ["color", "Color"],
     ["sharpness", "Sharpness"],
-    ["noiseReduction", "High ISO NR"],
     ["clarity", "Clarity"],
-    ["iso", "ISO"],
-    ["exposureCompensation", "Exposure Comp."]
+    ["noiseReduction", "High-ISO NR"],
+    ["exposureCompensation", "Exp Comp"]
+  ];
+  // Optional extras, shown only when a recipe uses them.
+  const EXTRAS = [
+    ["monochromaticColor", "Monochromatic Color"],
+    ["dRangePriority", "D-Range Priority"],
+    ["iso", "ISO"]
   ];
 
   // Editor form definition.
@@ -38,39 +53,43 @@
     drp: ["", "Off", "Weak", "Strong", "Auto"],
     origin: ["original", "adapted"]
   };
+  const BODY_NOTE = "All values should be based on camera body";
   const FIELDS = [
-    { group: "About" },
-    { key: "name", label: "Recipe name", req: true },
-    { key: "filmSimulation", label: "Film simulation", type: "select", options: FILM_SIMS, req: true },
-    { key: "origin", label: "Origin", type: "select", options: OPTS.origin, labels: { original: "My original", adapted: "Adapted from someone" } },
-    { key: "credit", label: "Original creator (if adapted)" },
-    { key: "creditUrl", label: "Link to original", type: "url" },
-    { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
-    { key: "cameras", label: "Cameras (comma separated)", list: true },
-    { key: "tags", label: "Tags (comma separated)", list: true },
-    { key: "image", label: "Sample photo URL" },
-    { group: "Settings" },
-    { key: "monochromaticColor", label: "Monochromatic color (e.g. WC +1, MG 0)" },
-    { key: "grainEffect", label: "Grain effect", type: "select", options: OPTS.grain },
+    { group: "Recipe" },
+    { key: "name", label: "Recipe Name", req: true, ph: "e.g. Harbour Light" },
+    { key: "filmSimulation", label: "FilmSim Base", type: "select", options: SIM_CHOICES, labels: Object.fromEntries(SIM_CHOICES.map(s => [s, simLabel(s)])), req: true },
+    { key: "cameras", label: "Camera body", list: true, ph: "e.g. X-T5" },
+    { group: "Settings", note: `${BODY_NOTE}.` },
+    { key: "grainEffect", label: "Grain Effect", type: "select", options: OPTS.grain },
     { key: "grainSize", label: "Grain size", type: "select", options: OPTS.grainSize },
     { key: "colorChromeEffect", label: "Color Chrome Effect", type: "select", options: OPTS.effect },
     { key: "colorChromeFxBlue", label: "Color Chrome FX Blue", type: "select", options: OPTS.effect },
-    { key: "whiteBalance", label: "White balance (e.g. Daylight, 5200K)" },
-    { key: "wbShiftRed", label: "WB shift red (−9 to +9)", type: "number", min: -9, max: 9 },
-    { key: "wbShiftBlue", label: "WB shift blue (−9 to +9)", type: "number", min: -9, max: 9 },
-    { key: "dynamicRange", label: "Dynamic range", type: "select", options: OPTS.dr },
-    { key: "dRangePriority", label: "D-Range priority", type: "select", options: OPTS.drp },
-    { key: "highlight", label: "Highlight (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
-    { key: "shadow", label: "Shadow (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
+    { key: "whiteBalance", label: "White Balance", type: "datalist", options: WB_OPTIONS, ph: "Pick or type, e.g. 5200K" },
+    { key: "wbShiftRed", label: "White Balance Shift: Red (−9 to +9)", type: "number", min: -9, max: 9 },
+    { key: "wbShiftBlue", label: "White Balance Shift: Blue (−9 to +9)", type: "number", min: -9, max: 9 },
+    { key: "dynamicRange", label: "Dynamic Range", type: "select", options: OPTS.dr },
+    { key: "highlight", label: "Highlights (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
+    { key: "shadow", label: "Shadows (−2 to +4)", type: "number", min: -2, max: 4, step: 0.5 },
     { key: "color", label: "Color (−4 to +4)", type: "number", min: -4, max: 4 },
     { key: "sharpness", label: "Sharpness (−4 to +4)", type: "number", min: -4, max: 4 },
-    { key: "noiseReduction", label: "High ISO NR (−4 to +4)", type: "number", min: -4, max: 4 },
     { key: "clarity", label: "Clarity (−5 to +5)", type: "number", min: -5, max: 5 },
+    { key: "noiseReduction", label: "High-ISO NR (−4 to +4)", type: "number", min: -4, max: 4 },
+    { key: "exposureCompensation", label: "Exp Comp", ph: "e.g. +1/3 to +2/3" },
+    { group: "In the field" },
+    { key: "lenses", label: "Lenses Used (comma separated)", list: true, full: true, ph: "e.g. XF 23mm f/2, XF 35mm f/1.4" },
+    { key: "adjustments", label: "Adjustments", type: "textarea", full: true, ph: "Tweaks for different light or situations" },
+    { key: "notes", label: "Field Notes", type: "textarea", full: true },
+    { group: "More (optional)" },
+    { key: "monochromaticColor", label: "Monochromatic Color (e.g. WC +1, MG 0)" },
+    { key: "dRangePriority", label: "D-Range Priority", type: "select", options: OPTS.drp },
     { key: "iso", label: "ISO (e.g. Auto, up to 6400)" },
-    { key: "exposureCompensation", label: "Exposure compensation" },
-    { group: "Notes" },
-    { key: "bestFor", label: "Best for", full: true },
-    { key: "notes", label: "Notes", type: "textarea", full: true }
+    { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
+    { key: "bestFor", label: "Best for" },
+    { key: "tags", label: "Tags (comma separated)", list: true },
+    { key: "origin", label: "Origin", type: "select", options: OPTS.origin, labels: { original: "My original", adapted: "Adapted from someone" } },
+    { key: "credit", label: "Original creator (if adapted)" },
+    { key: "creditUrl", label: "Link to original", type: "url" },
+    { key: "image", label: "Sample photo URL" }
   ];
 
   // ── State ───────────────────────────────────────────────────
@@ -105,12 +124,11 @@
       case "grain":
         if (!isSet(r.grainEffect)) return "";
         return r.grainEffect === "Off" || !r.grainSize ? r.grainEffect : `${r.grainEffect}, ${r.grainSize}`;
-      case "wb": {
-        if (!isSet(r.whiteBalance)) return "";
-        const shift = isSet(r.wbShiftRed) || isSet(r.wbShiftBlue)
-          ? ` · ${signed(+r.wbShiftRed || 0)} R, ${signed(+r.wbShiftBlue || 0)} B` : "";
-        return r.whiteBalance + shift;
-      }
+      case "wbShift":
+        return isSet(r.wbShiftRed) || isSet(r.wbShiftBlue)
+          ? `Red ${signed(+r.wbShiftRed || 0)} / Blue ${signed(+r.wbShiftBlue || 0)}` : "";
+      case "filmSimulation":
+        return simLabel(r.filmSimulation);
       default: {
         const v = r[key];
         return typeof v === "number" ? signed(v) : v;
@@ -126,14 +144,17 @@
     return `<div class="art ${cls}${img ? " has-photo" : ""}" style="${style}">${boxFor(r)}`;
   }
 
+  // Plain text in the recipe-journal template.
   function recipeAsText(r) {
-    const lines = [r.name, `${r.filmSimulation}${r.sensor ? ` · ${r.sensor}` : ""}`, ""];
-    SETTINGS.forEach(([k, label]) => {
-      const v = settingValue(r, k);
-      if (isSet(v)) lines.push(`${label}: ${v}`);
-    });
-    if (r.origin === "adapted" && r.credit) lines.push("", `Recipe by ${r.credit}`);
-    return lines.join("\n");
+    const val = k => { const v = settingValue(r, k); return isSet(v) ? v : ""; };
+    const lines = [`Recipe Name: ${r.name}`];
+    TEMPLATE.forEach(([k, label]) => lines.push(`${label}: ${val(k)}`));
+    EXTRAS.forEach(([k, label]) => { if (val(k)) lines.push(`${label}: ${val(k)}`); });
+    lines.push("", `Lenses Used: ${(r.lenses || []).join(", ")}`, `Adjustments: ${r.adjustments || ""}`,
+      "", "", "Field Notes:", r.notes || "", "",
+      `(${BODY_NOTE}${(r.cameras || []).length ? `: ${r.cameras.join(", ")}` : ""})`);
+    if (r.origin === "adapted" && r.credit) lines.push(`Recipe by ${r.credit}`);
+    return lines.join("\n").replace(/\n{4,}/g, "\n\n\n");
   }
 
   function toast(msg) {
@@ -181,12 +202,13 @@
     const q = $("#search").value.trim().toLowerCase();
     const sim = $("#filterSim").value, sensor = $("#filterSensor").value, origin = $("#filterOrigin").value;
     const list = all().filter(r => {
-      if (sim && r.filmSimulation !== sim) return false;
+      if (sim && baseSim(r.filmSimulation) !== sim) return false;
       if (sensor && r.sensor !== sensor) return false;
       if (origin && (r.origin || "original") !== origin) return false;
       if (state.tags.size && ![...state.tags].every(t => (r.tags || []).includes(t))) return false;
       if (q) {
-        const hay = [r.name, r.filmSimulation, r.sensor, r.credit, r.bestFor, r.notes, ...(r.tags || []), ...(r.cameras || [])]
+        const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.credit, r.bestFor, r.notes, r.adjustments,
+          ...(r.tags || []), ...(r.cameras || []), ...(r.lenses || [])]
           .join(" ").toLowerCase();
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
       }
@@ -207,7 +229,7 @@
     const recipes = all();
     const current = $("#filterSim").value;
     $("#sims").innerHTML = FILM_SIMS.map(sim => {
-      const n = recipes.filter(r => r.filmSimulation === sim).length;
+      const n = recipes.filter(r => baseSim(r.filmSimulation) === sim).length;
       return `<button type="button" class="sim${n ? "" : " none"}" data-sim="${esc(sim)}" aria-pressed="${current === sim}">
         ${FilmBox.render(sim, { label: sim })}
         <b>${esc(sim)}</b>
@@ -232,7 +254,7 @@
           aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <div class="card-body">
           <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : r.origin === "adapted" ? '<span class="pill">Adapted</span>' : ""}</h2>
-          <p class="card-meta">${esc([r.filmSimulation, r.sensor].filter(Boolean).join(" · "))}</p>
+          <p class="card-meta">${esc([simLabel(r.filmSimulation), (r.cameras || [])[0] || r.sensor].filter(Boolean).join(" · "))}</p>
           ${r.bestFor ? `<p class="card-meta">${esc(r.bestFor)}</p>` : ""}
           ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
         </div>
@@ -243,10 +265,11 @@
   function openDetail(id, { push = true } = {}) {
     const r = byId(id);
     if (!r) return;
-    const rows = SETTINGS.map(([k, label]) => {
-      const v = settingValue(r, k);
-      return isSet(v) ? `<div><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>` : "";
-    }).join("");
+    const row = (label, v) => `<div><dt>${esc(label)}</dt><dd${isSet(v) ? "" : ' class="unset"'}>${isSet(v) ? esc(v) : "—"}</dd></div>`;
+    const rows = TEMPLATE.map(([k, label]) => row(label, settingValue(r, k))).join("")
+      + EXTRAS.map(([k, label]) => isSet(settingValue(r, k)) ? row(label, settingValue(r, k)) : "").join("");
+    const section = (title, body) => body ? `<div class="detail-section"><h3>${title}</h3>${body}</div>` : "";
+    const para = t => t ? `<p class="prose">${esc(t)}</p>` : "";
     const credit = r.origin === "adapted" && r.credit
       ? `Recipe by ${r.creditUrl ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener">${esc(r.credit)}</a>` : esc(r.credit)}`
       : r.author ? `By ${esc(r.author)}` : "";
@@ -258,10 +281,13 @@
       </div>
       <div class="detail-content">
         <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : ""}</h2>
-        <p class="detail-sub">${[credit, esc(r.sensor), (r.cameras || []).length ? esc(r.cameras.join(", ")) : ""].filter(Boolean).join(" · ")}</p>
+        <p class="detail-sub">${[credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
         <dl class="settings">${rows}</dl>
-        ${r.bestFor ? `<div class="detail-section"><h3>Best for</h3><p>${esc(r.bestFor)}</p></div>` : ""}
-        ${r.notes ? `<div class="detail-section"><h3>Notes</h3><p>${esc(r.notes)}</p></div>` : ""}
+        <p class="body-note">${esc(BODY_NOTE)}${(r.cameras || []).length ? `: <b>${esc(r.cameras.join(", "))}</b>` : "."}</p>
+        ${section("Lenses Used", (r.lenses || []).length ? `<div class="card-tags">${r.lenses.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>` : "")}
+        ${section("Adjustments", para(r.adjustments))}
+        ${section("Field Notes", para(r.notes))}
+        ${section("Best for", para(r.bestFor))}
         ${(r.tags || []).length ? `<div class="detail-section"><h3>Tags</h3><div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div></div>` : ""}
       </div>
       <div class="modal-actions">
@@ -291,13 +317,16 @@
     const r = recipe ? { ...recipe, ...(asCopy ? { name: `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
 
     $("#editorFields").innerHTML = FIELDS.map(f => {
-      if (f.group) return `<div class="group-title">${esc(f.group)}</div>`;
+      if (f.group) return `<div class="group-title">${esc(f.group)}${f.note ? `<span>${esc(f.note)}</span>` : ""}</div>`;
       const v = f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
-      const attrs = `name="${f.key}"${f.req ? " required" : ""}`;
+      const attrs = `name="${f.key}"${f.req ? " required" : ""}${f.ph ? ` placeholder="${esc(f.ph)}"` : ""}`;
       let input;
       if (f.type === "select") {
         input = `<select ${attrs}>${f.options.map(o =>
           `<option value="${esc(o)}"${String(v) === o ? " selected" : ""}>${esc(f.labels?.[o] ?? (o || "—"))}</option>`).join("")}</select>`;
+      } else if (f.type === "datalist") {
+        input = `<input type="text" ${attrs} list="dl-${f.key}" value="${esc(v)}" autocomplete="off">
+          <datalist id="dl-${f.key}">${f.options.map(o => `<option value="${esc(o)}">`).join("")}</datalist>`;
       } else if (f.type === "textarea") {
         input = `<textarea ${attrs}>${esc(v)}</textarea>`;
       } else {
@@ -314,7 +343,7 @@
     const f = $("#editorForm");
     const sim = f.filmSimulation.value;
     $("#editorPreview").innerHTML = `${FilmBox.render(sim, { wb: f.whiteBalance.value, iso: f.iso.value })}
-      <p><b>${esc(sim)}</b><br>${esc(FilmBox.ABOUT[sim] || "")}</p>`;
+      <p><b>${esc(simLabel(sim))}</b><br>${esc(FilmBox.ABOUT[baseSim(sim)] || "")}</p>`;
   }
 
   function readEditor() {

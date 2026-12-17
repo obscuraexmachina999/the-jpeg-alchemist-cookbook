@@ -68,13 +68,24 @@ window.FilmBox = (() => {
     return { auto, n: nums ? nums[nums.length - 1] : auto ? "" : v.slice(0, 5) };
   }
 
+  // "Acros +R" -> base "Acros" with "R" in place of "STD"
+  function split(sim) {
+    const m = /^(.*) \+(Ye|R|G)$/.exec(sim || "");
+    return m ? [m[1], m[2]] : [sim, null];
+  }
+
   function tint(sim) {
+    sim = split(sim)[0];
     const b = BOXES[sim];
     return b ? (b.mid[b.mid.length - 1].bg === G ? G : b.mid[0].bg) : "#555";
   }
 
   function render(sim, { wb, iso, label } = {}) {
-    const b = BOXES[sim] || { top: "#444", mid: [{ bg: "#222", ink: "#fff", t: String(sim || "?").toUpperCase(), s: 11 }], bot: "#000" };
+    const [base, filter] = split(sim);
+    sim = base;
+    let b = BOXES[sim];
+    if (b && filter) b = { ...b, mid: b.mid.map(m => ({ ...m, sub: filter })) };
+    b = b || { top: "#444", mid: [{ bg: "#222", ink: "#fff", t: String(sim || "?").toUpperCase(), s: 11 }], bot: "#000" };
     const topInk = b.topInk || "#fff";
     const botInk = b.botInk || "#fff";
     const i = isoLabel(iso);
