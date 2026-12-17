@@ -3,7 +3,7 @@
 
   // ── Reference data ──────────────────────────────────────────
   const FILM_SIMS = [
-    "Provia", "Velvia", "Astia", "Classic Chrome", "Reala Ace", "Pro Neg Hi", "Pro Neg Std",
+    "Provia", "Velvia", "Astia", "Classic Chrome", "Forte Chrome", "Reala Ace", "Pro Neg Hi", "Pro Neg Std",
     "Classic Neg", "Nostalgic Neg", "Eterna", "Eterna Bleach Bypass",
     "Acros", "Monochrome", "Sepia"
   ];
@@ -17,6 +17,17 @@
     ? [s, ...Object.keys(FILTERS).map(f => `${s} +${f}`)] : [s]);
   const simLabel = s => { const m = /^(.*) \+(Ye|R|G)$/.exec(s || ""); return m ? `${m[1]} + ${FILTERS[m[2]]} filter` : s; };
   const baseSim = s => String(s || "").replace(/ \+(Ye|R|G)$/, "");
+  // Which bodies have each film simulation (firmware can add some; the camera's menu has the final say).
+  const SIM_BODIES = {
+    "Classic Chrome": "X100T, X30, X-E2 and newer; the X-T1 by firmware update",
+    "Acros": "X-Pro2, X-T2 and newer (X-Trans III onward)",
+    "Eterna": "X-H1, X-T3 and newer",
+    "Classic Neg": "X-Pro3, X100V, X-T4 and newer (not the X-T3 or X-T30)",
+    "Eterna Bleach Bypass": "X-T4, X-S10, X-E4, X-T30 II and newer",
+    "Nostalgic Neg": "X-H2S, X-H2, X-T5 and other current bodies, including the X-S20, X-M5 and X-T30 III",
+    "Reala Ace": "X-T50 and newer; other X-Trans V bodies by firmware update",
+    "Forte Chrome": "the X-T6"
+  };
 
   const WB_OPTIONS = ["Auto", "Auto White Priority", "Auto Ambience Priority", "Daylight", "Shade",
     "Fluorescent 1", "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater", "Custom",
@@ -212,6 +223,16 @@
   }
 
   // Recipes written on bodies without Grain / Color Chrome / Clarity: tell newer-body owners how to match.
+  // "Needs Classic Neg (X100V…). Without it, use Classic Chrome." plus links to related recipes.
+  function simNote(r) {
+    const sim = baseSim(r.filmSimulation), where = SIM_BODIES[sim];
+    const parts = [];
+    if (where && !r.base) parts.push(`Uses <b>${esc(simLabel(sim))}</b>, found on ${esc(where)}.`);
+    if (r.fallback) parts.push(`No ${esc(simLabel(sim))} on your camera? Use <b>${esc(simLabel(r.fallback))}</b> instead and keep the other settings.`);
+    const see = (r.seeAlso || []).map(byId).filter(Boolean);
+    if (see.length) parts.push(`${r.cameras && LIMITED_SENSORS.has(r.sensor) ? "On a newer body, also try" : "Also see"} ${see.map(x => `<button type="button" class="linkish" data-open="${esc(x.id)}">${esc(x.name)}</button>`).join(", ")}${see.some(x => x.cameras && x.cameras[0]) ? ` (written on ${esc(see[0].cameras[0])})` : ""}.`);
+    return parts.length ? `<p class="sim-note">${parts.join(" ")}</p>` : "";
+  }
   function compatNote(r) {
     if (r.base || !LIMITED_SENSORS.has(r.sensor)) return "";
     const body = (r.cameras || [])[0];
@@ -232,6 +253,7 @@
     if (isIdea(r)) lines.push("(Idea: settings not written yet)");
     if (isDrafted(r)) lines.push("(Drafted starting point: not yet tested, adjust to taste)");
     TEMPLATE.forEach(([k, label]) => lines.push(`${label}: ${val(k)}`));
+    if (r.fallback) lines.push(`Fallback simulation: ${simLabel(r.fallback)}`);
     EXTRAS.forEach(([k, label]) => { if (val(k)) lines.push(`${label}: ${val(k)}`); });
     lines.push("", `Lenses Used: ${(r.lenses || []).join(", ")}`, `Adjustments: ${r.adjustments || ""}`,
       "", "", "Field Notes:", r.notes || "", "",
@@ -570,6 +592,7 @@
         <p class="detail-sub">${[r.collection ? `${esc(r.collection)} collection` : "", credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
         ${r.tagline ? `<p class="tagline">${esc(r.tagline)}</p>` : ""}
         ${r.base ? `<p class="base-note">This is a <b>base recipe</b>: ${esc(simLabel(r.filmSimulation))} straight out of the camera, with every tone adjustment at 0 and white balance on Auto. The other recipes are built on top of it.</p>` : ""}
+        ${simNote(r)}
         ${!r.base && baseFor(r.filmSimulation) ? `<p class="built-on">Built on <button type="button" class="linkish" data-open="${baseFor(r.filmSimulation).id}">${esc(baseFor(r.filmSimulation).name)}</button></p>` : ""}
         ${isIdea(r) ? `<p class="idea-note">This recipe is an idea: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
         ${isDrafted(r) ? `<p class="drafted-note"><b>Drafted starting point.</b> These settings were worked out from the look described below and the ${esc(simLabel(r.filmSimulation))} base. They haven't been tested on a camera yet: shoot a few frames, then tap <b>Test and adjust</b> to save your version.${r.draftWhy ? `<span class="why">${esc(r.draftWhy)}</span>` : ""}</p>` : ""}

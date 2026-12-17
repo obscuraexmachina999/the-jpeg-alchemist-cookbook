@@ -14,6 +14,8 @@ window.CAMERA_DB = (() => {
 
   // Newest first.
   const SENSORS = [
+    { sensor: "X-Trans VI", detail: "X-Trans CMOS 6, APS-C (21 film simulation modes, adds FORTE CHROME)", bodies: [
+      ["X-T6", ""]] },
     { sensor: "X-Trans V HR", detail: "X-Trans CMOS 5 HR, 40MP APS-C", bodies: [
       ["X-E5", "X-Processor 5"], ["X-T50", "X-Processor 5"], ["X100VI", "X-Processor 5"],
       ["X-T5", "X-Processor 5"], ["X-H2", "X-Processor 5"]] },

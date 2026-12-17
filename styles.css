@@ -705,3 +705,5 @@ details.danger summary { cursor: pointer; color: #ffb4c0; }
   .header-actions { gap: .35rem; }
   .profile-card h1 { font-size: 1.8rem; }
 }
+.sim-note { color: var(--muted); font-size: .9rem; margin: -.4rem 0 .9rem; }
+.sim-note b { color: var(--champagne); font-weight: 600; }

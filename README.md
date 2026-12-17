@@ -13,12 +13,15 @@ A starter library for Fujifilm X Series cameras, ready to grow. More recipes, in
 - **49 drafted recipes** across the Cine, Monochrome, Seasonal and Night collections. Starting settings were worked out from each described look and its base film simulation. They're marked **Drafted** until they've been tested on a camera; "Test and adjust" saves your own version as a draft
 - **A Guide**, searchable, with a back link to the recipe you came from. Every setting name on a recipe page links to its glossary entry. It covers getting started, which settings and film simulations each X Series generation has, how the JPEG engine works, lenses, a profile of each film simulation, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
 
+- **36 starting points for current bodies** in two collections: **Starting points** (one for each of the 21 factory film simulation modes, from Provia to FORTE CHROME) and **Film-inspired** (Portra, Gold, Ultramax, Ektar, Ektachrome, Kodachrome, Agfachrome, Superia, C200, Vision3, Tri-X, HP5 and Delta). Each names a fallback simulation for bodies without it. They're marked Drafted until tested in camera
+- **Camera compatibility and fallbacks** in the Guide: which film simulations each X Series, GFX and X half body has, and what to do when one is missing
+
 Every recipe records the body it was written on. Recipes written on older bodies (X-Trans I/II, such as the X-T1) show a note telling owners of newer bodies how to match them.
 
 ## What it does
 
 - **Film-box tiles**: every recipe gets a colour-block "film box" icon in the style of the camera's film simulation menu, showing that recipe's own white balance and ISO (with a sample photo, the box sits in the corner)
-- **Film simulation guide**: a strip of all 14 film simulations with a short description of each; tap one to see its recipes
+- **Film simulation guide**: a strip of all 15 film simulations (through FORTE CHROME on the X-T6) with a short description of each; tap one to see its recipes
 - **Search and filter** by name, mood, film simulation, camera body, sensor, collection, and status (tested, drafted and needs testing, or idea)
 - **Recipe page** with every setting laid out like the camera menu
 - **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
