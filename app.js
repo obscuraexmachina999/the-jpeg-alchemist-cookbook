@@ -69,6 +69,14 @@
   const GUIDE = window.GUIDE || [];
   const COLLECTIONS = window.COLLECTIONS || [];
   const isIdea = r => r.concept && !r.draft;
+  // The base recipe for a film simulation, e.g. "Velvia" -> "base-velvia"
+  const baseFor = sim => SIM_GUIDE[sim] && window.RECIPES.find(x => x.id === SIM_GUIDE[sim].replace(/^g-/, "base-"));
+  const SETTING_KEYS = ["dynamicRange", "whiteBalance", "wbShiftRed", "wbShiftBlue", "highlight", "shadow", "color", "sharpness", "noiseReduction"];
+
+  // Template labels -> glossary articles
+  const TERM_GUIDE = { whiteBalance: "g-white-balance", wbShift: "g-wb-shift", dynamicRange: "g-dynamic-range",
+    highlight: "g-highlight-tone", shadow: "g-shadow-tone", color: "g-color", sharpness: "g-sharpness",
+    noiseReduction: "g-noise-reduction", exposureCompensation: "g-exposure-compensation", iso: "g-iso" };
   const FIELDS = [
     { group: "Recipe" },
     { key: "name", label: "Recipe Name", req: true, ph: "e.g. Harbour Light" },
@@ -388,14 +396,32 @@
   }
 
   // ── Guide (from the cookbook) ───────────────────────────────
-  function renderBlocks(blocks) {
+  // Highlight the current guide search inside already-escaped text.
+  function hl(text) {
+    const e = esc(text), q = state.guideQuery;
+    if (!q || q.length < 2) return e;
+    const re = new RegExp(`(${esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+    return e.replace(re, "<mark>$1</mark>");
+  }
+  // A list item that names a guide article or a recipe becomes a link.
+  function autoLink(text) {
+    const t = text.replace(/\s+Recipe$/i, "").trim().toLowerCase();
+    const art = GUIDE.flatMap(s => s.articles).find(a => a.title.toLowerCase() === t
+      || a.title.toLowerCase().replace(/\s*\(.*\)$/, "") === t || a.title.toLowerCase().replace(/\+/g, " + ") === t.replace(/\s*\+\s*/g, " + "));
+    if (art) return `<button type="button" class="linkish" data-guide="${art.id}">${hl(text)}</button>`;
+    const rec = window.RECIPES.find(r => r.name.toLowerCase() === t || r.name.toLowerCase() === t.replace(/^kodak /, ""));
+    if (rec) return `<button type="button" class="linkish" data-open="${esc(rec.id)}">${hl(text)}</button>`;
+    return hl(text);
+  }
+
+  function renderBlocks(blocks, links = false) {
     return blocks.map(b => {
       switch (b.t) {
-        case "h": return `<h4>${esc(b.x)}</h4>`;
-        case "p": return `<p>${esc(b.x)}</p>`;
-        case "quote": return `<blockquote>${esc(b.x)}</blockquote>`;
-        case "tip": return `<aside class="tip"><b>Tip</b>${esc(b.x)}</aside>`;
-        case "ul": return `<ul>${b.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+        case "h": return `<h4>${hl(b.x)}</h4>`;
+        case "p": return `<p>${hl(b.x)}</p>`;
+        case "quote": return `<blockquote>${hl(b.x)}</blockquote>`;
+        case "tip": return `<aside class="tip"><b>Tip</b>${hl(b.x)}</aside>`;
+        case "ul": return `<ul>${b.items.map(x => `<li>${links ? autoLink(x) : hl(x)}</li>`).join("")}</ul>`;
         case "table": return `<div class="scroll"><table><thead><tr>${b.rows[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
           <tbody>${b.rows.slice(1).map(r => `<tr>${r.map(c => `<td>${/^[★☆]+$/.test(c) ? `<span class="stars">${"★".repeat((c.match(/★/g) || []).length)}<span>${"★".repeat((c.match(/☆/g) || []).length)}</span></span>` : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
         case "flow": return `<ol class="flow">${b.steps.map(([t, sub]) => `<li><b>${esc(t)}</b>${sub.length ? `<ul>${sub.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>`;
@@ -403,26 +429,51 @@
       }
     }).join("");
   }
+  const articleText = a => [a.title, a.lead, ...a.blocks.flatMap(b => b.x ? [b.x] : b.items || (b.rows || []).flat() || [])].join(" ").toLowerCase();
+
+  function renderGuideNav(current) {
+    const q = (state.guideQuery || "").toLowerCase();
+    let hits = 0;
+    const html = GUIDE.map(s => {
+      const arts = s.articles.filter(x => !q || articleText(x).includes(q));
+      hits += arts.length;
+      return arts.length ? `<div class="gn-sec"><h3>${esc(s.section)}</h3>${arts.map(x => {
+        const n = q ? articleText(x).split(q).length - 1 : 0;
+        return `<button type="button" data-guide="${x.id}" aria-current="${x.id === current ? "page" : "false"}">${esc(x.title)}${n ? ` <span class="chip-n">${n}</span>` : ""}</button>`;
+      }).join("")}</div>` : "";
+    }).join("");
+    $("#guideNavList").innerHTML = html || `<p class="muted">Nothing matches “${esc(state.guideQuery)}”.</p>`;
+    return hits;
+  }
+
   const guideArticle = id => GUIDE.flatMap(s => s.articles).find(a => a.id === id);
 
   function renderGuidePage() {
     const a = guideArticle(state.guideId) || GUIDE[0]?.articles[0];
     if (!a) { $("#guideArticle").innerHTML = "<p>No guide loaded.</p>"; return; }
     state.guideId = a.id;
-    $("#guideNav").innerHTML = GUIDE.map(s => `<div class="gn-sec"><h3>${esc(s.section)}</h3>${s.articles.map(x =>
-      `<button type="button" data-guide="${x.id}" aria-current="${x.id === a.id ? "page" : "false"}">${esc(x.title)}</button>`).join("")}</div>`).join("");
+    renderGuideNav(a.id);
     $("#guideSelect").innerHTML = GUIDE.map(s => `<optgroup label="${esc(s.section)}">${s.articles.map(x =>
       `<option value="${x.id}"${x.id === a.id ? " selected" : ""}>${esc(x.title)}</option>`).join("")}</optgroup>`).join("");
     const sim = Object.keys(SIM_GUIDE).find(k => SIM_GUIDE[k] === a.id);
     const n = sim ? all().filter(r => r.filmSimulation === sim).length : 0;
-    $("#guideArticle").innerHTML = `<h1>${esc(a.title)}</h1>${a.lead ? `<p class="lead">${esc(a.lead)}</p>` : ""}${renderBlocks(a.blocks)}
+    const from = state.guideFrom && byId(state.guideFrom);
+    const base = sim && baseFor(sim);
+    $("#guideArticle").innerHTML = `${from ? `<p class="back"><button type="button" class="linkish" data-open="${esc(from.id)}">← Back to ${esc(from.name)}</button></p>` : ""}
+      <h1>${hl(a.title)}</h1>${a.lead ? `<p class="lead">${hl(a.lead)}</p>` : ""}${renderBlocks(a.blocks, true)}
+      ${base ? `<p><button type="button" class="btn" data-open="${base.id}">Open the ${esc(base.name)} recipe</button></p>` : ""}
       ${sim ? `<p><button type="button" class="btn btn-primary" data-sim-recipes="${esc(sim)}">See ${n} recipe${n === 1 ? "" : "s"} using ${esc(simLabel(sim))}</button></p>` : ""}`;
     history.replaceState(null, "", `#${a.id}`);
   }
 
   function openGuide(id) {
     state.guideId = id;
-    if ($("#detail").open) $("#detail").close();
+    if ($("#detail").open) {
+      const fav = $("#detailBody [data-fav]");
+      state.guideFrom = fav ? fav.dataset.fav : null;
+      $("#detail").close();
+    } else if (!$("#viewGuide").hidden) { /* moving within the guide: keep the back link */ }
+    else state.guideFrom = null;
     showView("guide");
   }
 
@@ -440,7 +491,7 @@
         <button type="button" class="icon-btn fav" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}"
           aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <div class="card-body">
-          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : ""}</h2>
+          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : r.base ? '<span class="pill base">Base</span>' : ""}</h2>
           <p class="card-meta">${esc([simLabel(r.filmSimulation), (r.cameras || [])[0] || r.sensor, r.collection].filter(Boolean).join(" · "))}</p>
           ${r.tagline || r.bestFor ? `<p class="card-meta clamp">${esc(r.tagline || r.bestFor)}</p>` : ""}
           ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
@@ -453,10 +504,14 @@
     const r = byId(id);
     if (!r) return;
     const cam = (r.cameras || [])[0] || "this camera";
-    const row = (label, v, k) => isSet(v) ? `<div><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>`
-      : `<div><dt>${esc(label)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam)}` : "—"}</dd></div>`;
+    const term = (label, k) => {
+      const g = k === "filmSimulation" ? SIM_GUIDE[r.filmSimulation] : TERM_GUIDE[k];
+      return g ? `<button type="button" class="term" data-guide="${g}" title="What is ${esc(label)}?">${esc(label)}</button>` : esc(label);
+    };
+    const row = (label, v, k) => isSet(v) ? `<div><dt>${term(label, k)}</dt><dd>${esc(v)}</dd></div>`
+      : `<div><dt>${term(label, k)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam)}` : "—"}</dd></div>`;
     const rows = TEMPLATE.map(([k, label]) => row(label, settingValue(r, k), k)).join("")
-      + EXTRAS.map(([k, label]) => isSet(settingValue(r, k)) ? row(label, settingValue(r, k)) : "").join("");
+      + EXTRAS.map(([k, label]) => isSet(settingValue(r, k)) ? row(label, settingValue(r, k), k) : "").join("");
     const section = (title, body) => body ? `<div class="detail-section"><h3>${title}</h3>${body}</div>` : "";
     const para = t => t ? `<p class="prose">${esc(t)}</p>` : "";
     const ul = (items, cls = "") => (items || []).length ? `<ul class="${cls}">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
@@ -464,7 +519,7 @@
     const stars = n => `<span class="stars" aria-label="${n} out of 5">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>`;
     const starTable = rowsIn => `<div class="star-grid">${rowsIn.map(([k, n]) => `<div><span>${esc(k)}</span>${stars(n)}</div>`).join("")}</div>`;
     const listBlock = o => o ? `<p>${esc(o.intro)}</p>${ul(o.points)}${o.outro ? `<p>${esc(o.outro)}</p>` : ""}` : "";
-    const guideId = SIM_GUIDE[r.filmSimulation];
+    const guideId = r.guide || SIM_GUIDE[r.filmSimulation];
     const character = [["Color", r.palette], ["Contrast", r.contrast], ["Character", r.character]].filter(([, v]) => (v || []).length);
     const profile = r.profile ? Object.entries(r.profile) : [];
     const credit = r.origin === "adapted" && r.credit
@@ -478,9 +533,11 @@
       </div>
       ${gallery(r)}
       <div class="detail-content">
-        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : ""}</h2>
+        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : r.base ? '<span class="pill base">Base</span>' : ""}</h2>
         <p class="detail-sub">${[r.collection ? `${esc(r.collection)} collection` : "", credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
         ${r.tagline ? `<p class="tagline">${esc(r.tagline)}</p>` : ""}
+        ${r.base ? `<p class="base-note">This is a <b>base recipe</b>: ${esc(simLabel(r.filmSimulation))} straight out of the camera, with every tone adjustment at 0 and white balance on Auto. The other recipes are built on top of it.</p>` : ""}
+        ${!r.base && baseFor(r.filmSimulation) ? `<p class="built-on">Built on <button type="button" class="linkish" data-open="${baseFor(r.filmSimulation).id}">${esc(baseFor(r.filmSimulation).name)}</button></p>` : ""}
         ${isIdea(r) ? `<p class="idea-note">This recipe is an idea from the cookbook: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
         <dl class="settings">${rows}</dl>
         <p class="body-note">${esc(BODY_NOTE)}${bodyLine(r) ? `: <b>${esc(bodyLine(r))}</b>` : "."}</p>
@@ -500,7 +557,7 @@
         ${section("How to shoot it", listBlock(r.howto))}
         ${section("Ratings", (r.ratings || []).length ? starTable(r.ratings) : "")}
         ${(r.story || []).length ? `<details class="story"><summary>The story behind it</summary>${renderBlocks(r.story)}</details>` : ""}
-        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">About ${esc(simLabel(r.filmSimulation))} on the X-T1 →</button></p>` : ""}
+        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">${r.base ? "Read the full profile" : `About ${esc(simLabel(r.filmSimulation))} on the X-T1`} in the Guide →</button></p>` : ""}
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
@@ -527,7 +584,11 @@
     delete del.dataset.armed;
     del.textContent = "Delete draft";
     const r = recipe ? { ...recipe, ...(asCopy ? { name: recipe.concept ? recipe.name : `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
-    if (asCopy) delete r.concept;
+    if (asCopy && recipe.concept) {
+      const b = baseFor(recipe.filmSimulation);
+      if (b) SETTING_KEYS.forEach(k => { if (r[k] === undefined && b[k] !== undefined) r[k] = b[k]; });
+    }
+    if (asCopy) { delete r.concept; delete r.base; delete r.guide; if (recipe.base) r.name = `${simLabel(recipe.filmSimulation)}: my recipe`; }
     // cookbook-only fields aren't in the form: carry them into the draft
     const CARRY = ["collection", "tagline", "palette", "contrast", "character", "goodFor", "lighting", "strengths", "avoid",
       "avoidNote", "lensNote", "compare", "howto", "ratings", "story", "profile"];
@@ -865,6 +926,19 @@
     }
   });
   $("#guideSelect").addEventListener("change", e => openGuide(e.target.value));
+  $("#guideSearch").addEventListener("input", e => {
+    state.guideQuery = e.target.value.trim();
+    const hits = renderGuideNav(state.guideId);
+    // jump to the first matching article if the current one doesn't match
+    const cur = guideArticle(state.guideId);
+    if (state.guideQuery.length > 1 && hits && cur && !articleText(cur).includes(state.guideQuery.toLowerCase())) {
+      const first = $("#guideNavList [data-guide]");
+      if (first) { state.guideId = first.dataset.guide; }
+    }
+    renderGuidePage();
+    const m = $("#guideArticle mark");
+    if (m) m.scrollIntoView({ block: "center" });
+  });
   $("#lensForm").addEventListener("submit", e => {
     e.preventDefault();
     const t = $("#lensInput");

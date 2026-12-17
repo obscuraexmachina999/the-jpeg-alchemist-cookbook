@@ -35,7 +35,9 @@
  *    image / photos       Cover photo / more photos, e.g. "images/kodak-gold-200-1.jpg"
  *
  *  Cookbook fields (all optional):
- *    collection   "Kodak" | "Fujifilm" | "Cine" | "Monochrome" | "Seasonal" | "Night" (see COLLECTIONS)
+ *    base         true = a built-in film simulation with every adjustment at 0
+ *    guide        id of its article in the Guide, e.g. "g-velvia"
+ *    collection   "Base" | "Kodak" | "Fujifilm" | "Cine" | "Monochrome" | "Seasonal" | "Night" (see COLLECTIONS)
  *    concept      true = an idea from a collection whose settings aren't written yet
  *    tagline      one-line description
  *    palette, contrast, character, goodFor, strengths, avoid   lists of short phrases
@@ -46,6 +48,12 @@
  *    tags                 mood words
  */
 window.COLLECTIONS = [
+  {
+    "name": "Base",
+    "title": "Base recipes",
+    "about": "The X-T1's built-in film simulations, straight out of the camera: every tone adjustment at 0 and white balance on Auto. Each one is the starting point the other recipes build on, with notes on how it looks and where it shines.",
+    "tip": "Learn a base simulation before tweaking it. Shoot it for a week in different light, then change one setting at a time."
+  },
   {
     "name": "Cine",
     "title": "Cine Recipes",
@@ -73,6 +81,806 @@ window.COLLECTIONS = [
 ];
 
 window.RECIPES = [
+  {
+    "id": "base-classic-chrome",
+    "name": "Classic Chrome base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Classic Chrome",
+    "tagline": "The defining documentary Film Simulation of the Fujifilm X-T1.",
+    "guide": "g-classic-chrome",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "color": 0,
+    "profile": {
+      "Simulation Type": "Color",
+      "Saturation": "Low",
+      "Contrast": "Medium-High",
+      "Dynamic Feel": "Balanced"
+    },
+    "palette": [
+      "Muted reds",
+      "Deep but controlled blues",
+      "Natural greens",
+      "Neutral skin tones",
+      "Reduced overall saturation"
+    ],
+    "contrast": [
+      "Strong midtone separation",
+      "Controlled highlights",
+      "Rich shadow detail",
+      "Smooth tonal transitions"
+    ],
+    "goodFor": [
+      "Street photography",
+      "Documentary photography",
+      "Urban environments",
+      "Travel",
+      "Architecture",
+      "Environmental portraits",
+      "Everyday life",
+      "Industrial scenes",
+      "Overcast landscapes"
+    ],
+    "strengths": [
+      "Beautiful muted colors",
+      "Excellent tonal separation",
+      "Outstanding JPEG quality",
+      "Pleasing skin tones",
+      "Handles cloudy weather extremely well",
+      "Requires very little editing",
+      "One of the most versatile simulations on the X-T1"
+    ],
+    "avoid": [
+      "Bright flowers",
+      "Tropical scenes",
+      "High-saturation landscapes",
+      "Commercial product photography",
+      "Situations where vivid color is desired"
+    ],
+    "tags": ["documentary", "editorial", "timeless", "cinematic", "authentic", "understated"],
+    "bestFor": "Street photography, Documentary photography, Urban environments, Travel",
+    "lighting": [
+      ["Overcast", 5],
+      ["Morning", 5],
+      ["Golden Hour", 4],
+      ["Blue Hour", 5],
+      ["Harsh Midday Sun", 3],
+      ["Night Streets", 4]
+    ],
+    "ratings": [
+      ["Everyday Use", 5],
+      ["Street Photography", 5],
+      ["Documentary", 5],
+      ["Portraits", 4],
+      ["Landscapes", 4],
+      ["Night Photography", 4],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral daylight: 0\nOvercast: +1/3 EV\nStreet: -1/3 EV\nMoody weather: -2/3 EV",
+    "notes": "Classic Chrome is the backbone of the X-T1 recipe ecosystem. Learning how it behaves under different lighting conditions will make it easier to understand and use dozens of custom JPEG recipes.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-monochrome",
+    "name": "Monochrome base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Monochrome",
+    "tagline": "The X-T1's neutral black-and-white Film Simulation, designed to emphasize light, shadow, texture, and composition.",
+    "guide": "g-monochrome",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "profile": {
+      "Simulation Type": "Black & White",
+      "Contrast": "Medium"
+    },
+    "contrast": [
+      "Neutral grayscale",
+      "Balanced contrast",
+      "Smooth highlight roll-off",
+      "Natural shadow detail",
+      "Even tonal transitions"
+    ],
+    "goodFor": [
+      "Street photography",
+      "Architecture",
+      "Portraits",
+      "Urban environments",
+      "Fog",
+      "Rain",
+      "Industrial scenes",
+      "Landscapes",
+      "High-contrast lighting",
+      "Texture studies"
+    ],
+    "strengths": [
+      "Excellent tonal balance",
+      "Highlights texture and shape",
+      "Eliminates distractions caused by color",
+      "Produces clean JPEG files",
+      "Ideal for learning light and composition",
+      "Excellent starting point for monochrome recipes"
+    ],
+    "tags": ["timeless", "minimalist", "documentary", "graphic", "fine art"],
+    "bestFor": "Street photography, Architecture, Portraits, Urban environments",
+    "lighting": [
+      ["Overcast", 5],
+      ["Morning", 5],
+      ["Golden Hour", 4],
+      ["Blue Hour", 4],
+      ["Midday Sun", 4],
+      ["Night Streets", 4]
+    ],
+    "ratings": [
+      ["Street Photography", 5],
+      ["Architecture", 5],
+      ["Documentary", 5],
+      ["Portraits", 4],
+      ["Landscapes", 4],
+      ["Fine Art", 5],
+      ["Learning Composition", 5],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral Use: 0\nBright Snow: +2/3 EV\nHigh Contrast: -1/3 EV\nFog: +1/3 EV\nNight: -2/3 EV",
+    "notes": "If you're learning black-and-white photography, begin with the standard Monochrome simulation before experimenting with the Yellow, Red, and Green filter variants. Understanding the neutral rendering first makes it easier to appreciate how each filter changes the final image.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-monochrome-green",
+    "name": "Monochrome + Green base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Monochrome +G",
+    "tagline": "A monochrome simulation that brightens green tones while producing softer, more natural skin rendering.",
+    "guide": "g-monochrome-green",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "profile": {
+      "Simulation Type": "Black & White",
+      "Virtual Filter": "Green",
+      "Contrast": "Medium"
+    },
+    "contrast": [
+      "Brightens green objects",
+      "Improves foliage separation",
+      "Softens skin texture",
+      "Produces balanced grayscale",
+      "Moderate overall contrast"
+    ],
+    "goodFor": [
+      "Portraits",
+      "Forests",
+      "Gardens",
+      "Parks",
+      "Nature photography",
+      "Botanical studies",
+      "Environmental portraits",
+      "Rural landscapes",
+      "Wildlife habitats"
+    ],
+    "strengths": [
+      "Excellent foliage detail",
+      "Pleasant portrait rendering",
+      "Smooth tonal transitions",
+      "Natural grayscale appearance",
+      "Ideal for outdoor photography",
+      "Reduces harsh skin contrast"
+    ],
+    "avoid": [
+      "Dramatic skies",
+      "High-contrast architecture",
+      "Graphic street photography",
+      "Night photography",
+      "Strong cloud formations"
+    ],
+    "tags": ["natural", "gentle", "organic", "calm", "balanced"],
+    "bestFor": "Portraits, Forests, Gardens, Parks",
+    "lighting": [
+      ["Overcast", 5],
+      ["Morning", 5],
+      ["Golden Hour", 4],
+      ["Midday", 4],
+      ["Blue Hour", 3],
+      ["Night", 2]
+    ],
+    "ratings": [
+      ["Portraits", 5],
+      ["Forests", 5],
+      ["Nature", 5],
+      ["Landscapes", 4],
+      ["Street", 3],
+      ["Architecture", 3],
+      ["Night", 2],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nPortraits: +1/3 EV\nForest: +1/3 EV\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nHeavy Shade: +2/3 EV",
+    "notes": "When photographing forests, parks, or outdoor portraits on the X-T1, Monochrome + Green often provides the most natural-looking grayscale rendition by preserving detail in foliage while gently smoothing skin tones.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-monochrome-red",
+    "name": "Monochrome + Red base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Monochrome +R",
+    "tagline": "The highest-contrast monochrome option available on the Fujifilm X-T1, producing dramatic skies and bold tonal separation.",
+    "guide": "g-monochrome-red",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "profile": {
+      "Simulation Type": "Black & White",
+      "Virtual Filter": "Red",
+      "Contrast": "High"
+    },
+    "contrast": [
+      "Deep, dark skies",
+      "Brilliant white clouds",
+      "Strong shadow separation",
+      "Bright red and orange subjects",
+      "Bold overall contrast"
+    ],
+    "goodFor": [
+      "Landscapes",
+      "Mountains",
+      "Storm clouds",
+      "Architecture",
+      "Street photography",
+      "Industrial scenes",
+      "Desert environments",
+      "Long exposures",
+      "Fine art photography"
+    ],
+    "strengths": [
+      "Maximum tonal contrast",
+      "Spectacular skies",
+      "Excellent cloud separation",
+      "Strong architectural rendering",
+      "Creates dramatic black-and-white images directly from the camera",
+      "Excellent foundation for fine-art photography"
+    ],
+    "avoid": [
+      "Portrait photography",
+      "Soft, low-contrast scenes",
+      "Dense forests",
+      "Gentle documentary work",
+      "Subjects requiring subtle tonal transitions"
+    ],
+    "tags": ["dramatic", "powerful", "graphic", "timeless", "high impact"],
+    "bestFor": "Landscapes, Mountains, Storm clouds, Architecture",
+    "lighting": [
+      ["Overcast", 4],
+      ["Morning", 5],
+      ["Golden Hour", 5],
+      ["Midday Sun", 5],
+      ["Blue Hour", 3],
+      ["Night", 3]
+    ],
+    "ratings": [
+      ["Landscapes", 5],
+      ["Architecture", 5],
+      ["Street Photography", 5],
+      ["Documentary", 4],
+      ["Portraits", 3],
+      ["Nature", 3],
+      ["Fine Art", 5],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nLandscapes: -1/3 EV\nHigh Contrast: -2/3 EV\nStorm Clouds: -1/3 EV",
+    "notes": "If you're photographing dramatic clouds, city skylines, or mountain landscapes with the X-T1, Monochrome + Red is usually the strongest monochrome choice. Its ability to darken blue skies and emphasize contrast creates images with exceptional visual impact straight out of the camera.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-monochrome-yellow",
+    "name": "Monochrome + Yellow base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Monochrome +Ye",
+    "tagline": "A balanced black-and-white simulation that gently increases contrast while preserving a natural tonal appearance.",
+    "guide": "g-monochrome-yellow",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "profile": {
+      "Simulation Type": "Black & White",
+      "Virtual Filter": "Yellow",
+      "Contrast": "Medium"
+    },
+    "contrast": [
+      "Slightly darker blue skies",
+      "Better cloud separation",
+      "Natural grayscale rendering",
+      "Gentle contrast increase",
+      "Smooth highlight transitions"
+    ],
+    "goodFor": [
+      "Street photography",
+      "Documentary work",
+      "Everyday photography",
+      "Landscapes",
+      "Architecture",
+      "Travel",
+      "Portraits",
+      "Historic buildings",
+      "Rural scenes"
+    ],
+    "strengths": [
+      "Natural grayscale rendering",
+      "Improved cloud definition",
+      "Excellent tonal balance",
+      "Suitable for nearly any subject",
+      "Great all-purpose monochrome option",
+      "Minimal risk of excessive contrast"
+    ],
+    "tags": ["classic", "balanced", "documentary", "natural", "timeless"],
+    "bestFor": "Street photography, Documentary work, Everyday photography, Landscapes",
+    "lighting": [
+      ["Overcast", 5],
+      ["Morning", 5],
+      ["Golden Hour", 5],
+      ["Midday Sun", 4],
+      ["Blue Hour", 3],
+      ["Night", 3]
+    ],
+    "ratings": [
+      ["Street Photography", 5],
+      ["Documentary", 5],
+      ["Landscapes", 4],
+      ["Architecture", 4],
+      ["Portraits", 4],
+      ["Nature", 4],
+      ["Fine Art", 4],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nLandscapes: 0\nDocumentary: 0",
+    "notes": "Monochrome + Yellow is the closest thing to an all-purpose black-and-white simulation on the X-T1. It delivers a traditional monochrome look with just enough additional contrast to give skies, architecture, and everyday scenes a little more depth without becoming overly dramatic.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-pro-neg-hi",
+    "name": "Pro Neg Hi base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Pro Neg Hi",
+    "tagline": "A professional portrait Film Simulation that increases contrast while preserving accurate color and natural skin tones.",
+    "guide": "g-pro-neg-hi",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "color": 0,
+    "profile": {
+      "Simulation Type": "Color",
+      "Saturation": "Low to Medium",
+      "Contrast": "Medium"
+    },
+    "palette": [
+      "Natural skin tones",
+      "Controlled saturation",
+      "Neutral whites",
+      "Accurate reds",
+      "Balanced blues",
+      "Clean greens"
+    ],
+    "contrast": [
+      "Higher contrast than Pro Neg Std",
+      "Better shadow definition",
+      "Slightly deeper blacks",
+      "Crisp tonal separation",
+      "Smooth highlight transitions"
+    ],
+    "goodFor": [
+      "Outdoor portraits",
+      "Environmental portraits",
+      "Weddings",
+      "Fashion photography",
+      "Lifestyle photography",
+      "Corporate headshots",
+      "Street portraits",
+      "Editorial photography",
+      "Family photography",
+      "Documentary portraits"
+    ],
+    "strengths": [
+      "Excellent skin tones",
+      "Increased contrast without oversaturation",
+      "Strong facial definition",
+      "Handles bright outdoor lighting well",
+      "Produces polished JPEGs directly from the camera",
+      "Excellent portrait simulation for available light"
+    ],
+    "avoid": [
+      "Vivid landscapes",
+      "Autumn foliage",
+      "Dramatic sunsets",
+      "Fine-art color work",
+      "Subjects requiring maximum color saturation"
+    ],
+    "tags": ["professional", "clean", "modern", "confident", "refined"],
+    "bestFor": "Outdoor portraits, Environmental portraits, Weddings, Fashion photography",
+    "lighting": [
+      ["Golden Hour", 5],
+      ["Morning", 5],
+      ["Midday Sun", 5],
+      ["Overcast", 4],
+      ["Studio Lighting", 5],
+      ["Blue Hour", 3],
+      ["Night", 3]
+    ],
+    "ratings": [
+      ["Outdoor Portraits", 5],
+      ["Weddings", 5],
+      ["Lifestyle", 5],
+      ["Fashion", 5],
+      ["Studio", 4],
+      ["Documentary", 4],
+      ["Landscapes", 3],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nOutdoor Portraits: 0\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nStudio: 0\nHigh Contrast: -1/3 EV",
+    "notes": "If Pro Neg Std is the portrait simulation for soft, diffused light, Pro Neg Hi is its counterpart for brighter conditions. It adds just enough contrast to give faces definition while preserving the natural color and smooth tonal rendering that make Fujifilm portrait simulations so highly regarded.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-pro-neg-std",
+    "name": "Pro Neg Std base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Pro Neg Std",
+    "tagline": "The softest and most neutral color Film Simulation on the Fujifilm X-T1, designed to produce natural skin tones and gentle tonal transitions.",
+    "guide": "g-pro-neg-std",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "color": 0,
+    "profile": {
+      "Simulation Type": "Color",
+      "Saturation": "Low",
+      "Contrast": "Low"
+    },
+    "palette": [
+      "Natural skin tones",
+      "Soft saturation",
+      "Neutral whites",
+      "Gentle reds",
+      "Controlled blues",
+      "Accurate greens"
+    ],
+    "contrast": ["Low overall contrast", "Smooth highlight roll-off", "Open shadows", "Excellent tonal gradation"],
+    "goodFor": [
+      "Portraits",
+      "Weddings",
+      "Family photography",
+      "Lifestyle photography",
+      "Newborn photography",
+      "Fashion",
+      "Indoor photography",
+      "Studio work",
+      "Environmental portraits",
+      "Documentary portraits"
+    ],
+    "strengths": [
+      "Beautiful skin tones",
+      "Gentle highlight rendering",
+      "Excellent shadow detail",
+      "Wide tonal latitude",
+      "Low contrast for flexible editing",
+      "Professional portrait rendering",
+      "Consistent JPEG quality"
+    ],
+    "avoid": [
+      "Vibrant landscapes",
+      "Autumn foliage",
+      "Dramatic sunsets",
+      "High-impact travel photography",
+      "Subjects requiring bold color",
+      "High-contrast architectural scenes"
+    ],
+    "tags": ["natural", "soft", "elegant", "calm", "professional"],
+    "bestFor": "Portraits, Weddings, Family photography, Lifestyle photography",
+    "lighting": [
+      ["Soft Window Light", 5],
+      ["Overcast", 5],
+      ["Golden Hour", 5],
+      ["Studio Lighting", 5],
+      ["Midday Sun", 4],
+      ["Blue Hour", 3],
+      ["Night", 3]
+    ],
+    "ratings": [
+      ["Portraits", 5],
+      ["Weddings", 5],
+      ["Family Photography", 5],
+      ["Studio", 5],
+      ["Lifestyle", 5],
+      ["Documentary", 4],
+      ["Landscapes", 3],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nPortraits: +1/3 EV\nStudio: 0\nOvercast: +1/3 EV\nBright Sun: -1/3 EV\nIndoor: +1/3 EV",
+    "notes": "Choose Pro Neg Std whenever natural-looking people are your priority. It produces some of the most flattering skin tones available on the X-T1, making it the preferred Film Simulation for portraits, weddings, and everyday photographs where realism matters more than vivid color.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-provia",
+    "name": "Provia base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Provia",
+    "tagline": "The default Film Simulation of the Fujifilm X-T1, delivering balanced color, natural contrast, and dependable results across nearly every photographic genre.",
+    "guide": "g-provia",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "color": 0,
+    "profile": {
+      "Simulation Type": "Color",
+      "Saturation": "Medium",
+      "Contrast": "Medium"
+    },
+    "palette": [
+      "Natural color reproduction",
+      "Balanced saturation",
+      "Accurate blues and greens",
+      "Realistic reds",
+      "Neutral white balance",
+      "Consistent color across varied lighting"
+    ],
+    "contrast": ["Moderate contrast", "Smooth highlight roll-off", "Good shadow detail", "Wide tonal range"],
+    "goodFor": [
+      "Everyday photography",
+      "Street photography",
+      "Travel",
+      "Portraits",
+      "Landscapes",
+      "Documentary work",
+      "Family photography",
+      "Architecture",
+      "Events",
+      "General outdoor photography"
+    ],
+    "strengths": [
+      "Extremely versatile",
+      "Accurate color reproduction",
+      "Balanced saturation",
+      "Pleasant skin tones",
+      "Excellent highlight retention",
+      "Reliable in changing light",
+      "Outstanding JPEG quality",
+      "Suitable for nearly every subject"
+    ],
+    "tags": ["natural", "honest", "versatile", "balanced", "timeless"],
+    "bestFor": "Everyday photography, Street photography, Travel, Portraits",
+    "lighting": [
+      ["Sunrise", 5],
+      ["Golden Hour", 5],
+      ["Overcast", 5],
+      ["Midday Sun", 5],
+      ["Blue Hour", 4],
+      ["Night", 4]
+    ],
+    "ratings": [
+      ["Everyday Photography", 5],
+      ["Street Photography", 5],
+      ["Travel", 5],
+      ["Portraits", 5],
+      ["Landscapes", 5],
+      ["Documentary", 5],
+      ["Events", 5],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral Use: 0\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nSnow: +2/3 EV\nHigh Contrast: -2/3 EV",
+    "notes": "If you can only choose one Film Simulation for an entire day of shooting, Provia is the safest and most versatile option on the X-T1. Its balanced color and dependable tonal rendering make it equally comfortable photographing people, places, and everyday moments with little need for post-processing.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-sepia",
+    "name": "Sepia base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Sepia",
+    "tagline": "A warm-toned monochrome simulation inspired by traditional sepia photographic prints, giving images a timeless and nostalgic appearance.",
+    "guide": "g-sepia",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "profile": {
+      "Simulation Type": "Toned Monochrome",
+      "Toning": "Warm Brown",
+      "Contrast": "Medium"
+    },
+    "contrast": [
+      "Warm brown highlights",
+      "Rich bronze midtones",
+      "Soft brown shadows",
+      "Gentle contrast",
+      "Smooth tonal transitions"
+    ],
+    "goodFor": [
+      "Historic architecture",
+      "Antique vehicles",
+      "Museums",
+      "Rural landscapes",
+      "Old barns",
+      "Vintage portraits",
+      "Historical reenactments",
+      "Still life photography",
+      "Travel photography",
+      "Personal documentary projects"
+    ],
+    "strengths": [
+      "Distinct vintage appearance",
+      "Warm, inviting tones",
+      "Strong storytelling potential",
+      "Excellent for historical subjects",
+      "Produces finished JPEGs without editing",
+      "Creates a unique aesthetic rarely seen in modern photography"
+    ],
+    "avoid": [
+      "Commercial photography",
+      "Product photography",
+      "Landscapes emphasizing natural color",
+      "Modern architecture",
+      "Scientific documentation",
+      "Subjects requiring accurate color reproduction"
+    ],
+    "tags": ["nostalgic", "historic", "warm", "romantic", "timeless"],
+    "bestFor": "Historic architecture, Antique vehicles, Museums, Rural landscapes",
+    "lighting": [
+      ["Overcast", 5],
+      ["Morning", 5],
+      ["Golden Hour", 5],
+      ["Midday Sun", 3],
+      ["Blue Hour", 3],
+      ["Night", 2]
+    ],
+    "ratings": [
+      ["Historic Architecture", 5],
+      ["Vintage Portraits", 5],
+      ["Museums", 5],
+      ["Rural Landscapes", 4],
+      ["Street Photography", 3],
+      ["Modern Architecture", 2],
+      ["Commercial Work", 1],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nGeneral Use: 0\nPortraits: +1/3 EV\nOvercast: +1/3 EV\nBright Sun: -1/3 EV\nHigh Contrast: -2/3 EV",
+    "notes": "Use Sepia when the mood matters more than realism. Its warm brown toning can instantly transform a modern photograph into one that feels like it belongs in a family archive or an old history book, making it one of the X-T1's most distinctive creative tools.",
+    "origin": "adapted"
+  },
+  {
+    "id": "base-velvia",
+    "name": "Velvia base",
+    "collection": "Base",
+    "base": true,
+    "cameras": ["X-T1"],
+    "filmSimulation": "Velvia",
+    "tagline": "The most vivid and saturated Film Simulation available on the Fujifilm X-T1.",
+    "guide": "g-velvia",
+    "whiteBalance": "Auto",
+    "wbShiftRed": 0,
+    "wbShiftBlue": 0,
+    "highlight": 0,
+    "shadow": 0,
+    "sharpness": 0,
+    "noiseReduction": 0,
+    "color": 0,
+    "profile": {
+      "Simulation Type": "Color",
+      "Saturation": "Very High",
+      "Contrast": "High"
+    },
+    "palette": [
+      "Extremely vibrant colors",
+      "Deep blues",
+      "Rich greens",
+      "Intense reds",
+      "Brilliant oranges",
+      "Strong yellows"
+    ],
+    "contrast": ["High overall contrast", "Deep shadows", "Bright highlights", "Strong separation between colors"],
+    "goodFor": [
+      "Landscapes",
+      "Mountains",
+      "Forests",
+      "Sunrises",
+      "Sunsets",
+      "Flowers",
+      "Autumn foliage",
+      "National parks",
+      "Seascapes",
+      "Wildlife",
+      "Travel photography"
+    ],
+    "strengths": [
+      "Exceptional color saturation",
+      "Outstanding landscape rendering",
+      "Rich blues and greens",
+      "Beautiful sunrise and sunset colors",
+      "Excellent JPEG output",
+      "Little editing required",
+      "Produces striking images directly from the camera"
+    ],
+    "avoid": [
+      "Portraits",
+      "Studio photography",
+      "Documentary work",
+      "Product photography",
+      "High-saturation scenes",
+      "Subjects requiring natural skin tones"
+    ],
+    "tags": ["dramatic", "vibrant", "bold", "energetic", "eye-catching"],
+    "bestFor": "Landscapes, Mountains, Forests, Sunrises",
+    "lighting": [
+      ["Sunrise", 5],
+      ["Golden Hour", 5],
+      ["Midday Sun", 4],
+      ["Overcast", 4],
+      ["Blue Hour", 4],
+      ["Night", 2]
+    ],
+    "ratings": [
+      ["Landscapes", 5],
+      ["Nature", 5],
+      ["Travel", 5],
+      ["Sunsets", 5],
+      ["Wildlife", 4],
+      ["Street Photography", 3],
+      ["Portraits", 2],
+      ["JPEG Ready", 5]
+    ],
+    "adjustments": "Typical starting points:\nLandscape: 0\nBright Snow: +2/3 EV\nForest: +1/3 EV\nSunset: -1/3 EV\nHigh Contrast: -2/3 EV",
+    "notes": "When you want the X-T1 to produce its most vibrant and dramatic color, choose Velvia. It shines in landscapes, nature, and golden-hour photography, where its rich saturation and contrast can create images with remarkable visual impact.",
+    "origin": "adapted"
+  },
   {
     "id": "ektachrome-100sw",
     "name": "Ektachrome 100SW",

@@ -8,9 +8,10 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 
 The recipes and guide come from *The Big FujiFilmSim Cookbook* (Fujifilm X-T1 edition):
 
+- **10 base recipes**: each built-in X-T1 film simulation straight out of the camera (every tone adjustment at 0, white balance Auto), with the cookbook's notes on its look, best light, strengths and exposure starting points. Every other recipe links to the base it's built on
 - **15 ready-to-shoot recipes** with full settings: 9 Kodak-inspired (Ektachrome 100SW, Kodachrome 64 and II, Kodacolor, ColorPlus, Gold 200, Platinum, Portra 160 and 400) and 6 Fujifilm-inspired (Astia Portrait, Classic Chrome Documentary, Fujichrome Slide, Pro Film, Provia Negative, Yosemite Velvia). Each has its look, mood, best light, strengths and limits, an exposure guide, lens pairings, how to shoot it and ratings
-- **49 recipe ideas** across the Cine, Monochrome, Seasonal and Night collections. Each has a base film simulation and a described look, but no settings yet. "Write the settings" turns one into a draft to fill in
-- **A Guide**: getting started, how the X-T1 JPEG engine works, a profile of each film simulation on the X-T1, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
+- **49 recipe ideas** across the Cine, Monochrome, Seasonal and Night collections. Each has a base film simulation and a described look, but no settings yet. "Write the settings" turns one into a draft to fill in, starting from its base recipe
+- **A Guide**, searchable, with a back link to the recipe you came from. Every setting name on a recipe page links to its glossary entry. It covers getting started, how the X-T1 JPEG engine works, a profile of each film simulation on the X-T1, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
 
 ## What it does
 

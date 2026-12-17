@@ -67,7 +67,10 @@
 
    <div id="viewGuide" hidden>
     <div class="guide-layout">
-      <nav class="guide-nav" id="guideNav" aria-label="Guide contents"></nav>
+      <nav class="guide-nav" id="guideNav" aria-label="Guide contents">
+        <input type="search" id="guideSearch" placeholder="Search the guide…" aria-label="Search the guide" autocomplete="off">
+        <div id="guideNavList"></div>
+      </nav>
       <select id="guideSelect" class="guide-select" aria-label="Guide contents"></select>
       <article class="guide-article" id="guideArticle"></article>
     </div>
