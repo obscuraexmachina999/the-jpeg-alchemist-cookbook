@@ -394,10 +394,12 @@
     $("#viewRecipes").hidden = view !== "recipes";
     $("#viewLenses").hidden = view !== "lenses";
     $("#viewGuide").hidden = view !== "guide";
+    $("#viewAbout").hidden = view !== "about";
     document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
     if (view === "lenses") renderLenses();
     if (view === "guide") renderGuidePage();
-    if (view !== "guide" && location.hash.startsWith("#g-")) history.replaceState(null, "", location.pathname + location.search);
+    if ((view !== "guide" && location.hash.startsWith("#g-")) || (view !== "about" && location.hash === "#about")) history.replaceState(null, "", location.pathname + location.search);
+    if (view === "about" && location.hash !== "#about") history.replaceState(null, "", "#about");
     window.scrollTo({ top: 0 });
   }
 
@@ -983,10 +985,12 @@
     copy(state.lenses.map(l => l.note ? `${l.name} (${l.note})` : l.name).join("\n"), "Lens list copied"));
   document.addEventListener("click", e => {
     if (e.target.closest("[data-goto-lenses]")) { $("#editor").close(); showView("lenses"); $("#lensInput").focus(); }
+    if (e.target.closest("[data-goto-about]")) { e.preventDefault(); showView("about"); scrollTo(0, 0); }
   });
 
   function openFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
+    if (id === "about") { showView("about"); return scrollTo(0, 0); }
     if (id.startsWith("g-") && guideArticle(id)) return openGuide(id);
     if (id && byId(id)) openDetail(id, { push: false });
   }

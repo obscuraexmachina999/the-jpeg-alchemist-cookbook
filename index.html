@@ -6,6 +6,7 @@
   <title>JPEG Alchemist CookBook</title>
   <meta name="claude:search" content="JPEG Alchemist CookBook, a browsable collection of film simulation recipes: in-camera colour settings such as film simulation, grain, white balance shift, highlight and shadow tone. Search and filter recipes, open one to see every setting, copy it, favourite it, or draft your own. Dark, photo-lab styled card gallery, like a preset library.">
   <meta name="description" content="A collection of film simulation recipes, free to browse, copy and use.">
+  <meta name="author" content="Bobby L. Banks Jr.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -19,6 +20,7 @@
         <button type="button" data-view="recipes" aria-current="page">Recipes</button>
         <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
         <button type="button" data-view="guide" aria-current="false">Guide</button>
+        <button type="button" data-view="about" aria-current="false">About</button>
       </nav>
       <button class="btn btn-primary" id="newRecipeBtn" type="button" aria-label="New recipe">+ New<span class="long"> recipe</span></button>
     </div>
@@ -91,10 +93,70 @@
     <div class="lens-head"><h2>Your kit</h2><button type="button" class="btn" id="copyLensesBtn" hidden>Copy list</button></div>
     <ul class="lens-list" id="lensList"></ul>
    </div>
+   <div id="viewAbout" hidden>
+    <article class="about">
+      <h1>About the CookBook</h1>
+      <p class="about-lead">Film-like colour, straight out of camera. No editing required.</p>
+
+      <section>
+        <h2>The problem</h2>
+        <p>You chose a Fujifilm for its colour. Then the evenings went to editing software, chasing a look the camera could have made on its own. The settings that get you there are scattered across forums, videos and screenshots, written for different camera bodies, and half of them never say which one.</p>
+      </section>
+
+      <section>
+        <h2>The fix</h2>
+        <p><b>JPEG Alchemist CookBook</b> puts film simulation recipes in one place, each written in the same journal template and tied to the camera body it was made on. Open a recipe and every setting is there, in the same order every time, ready to dial in.</p>
+        <ul class="about-list">
+          <li><b>Base recipes</b> for every film simulation on the X-T1, the clean starting point for everything else.</li>
+          <li><b>Tested recipes</b> and <b>drafted recipes</b>, with drafts clearly marked until they've been shot and proven.</li>
+          <li><b>A guide</b> to each film simulation and every setting, so you know what you're changing and why.</li>
+          <li><b>Your kit and your versions.</b> Your lenses, drafts and photos stay saved in your own browser.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How to use it</h2>
+        <ol class="about-steps">
+          <li><b>Find a look.</b> Search by mood, light, season or film simulation.</li>
+          <li><b>Dial it in.</b> Copy the settings into a custom slot on your camera.</li>
+          <li><b>Go shoot.</b> Then save your own version, with photos, as a draft.</li>
+        </ol>
+      </section>
+
+      <section class="about-cta">
+        <h2>Support the CookBook</h2>
+        <p>The CookBook is free to use. If it has saved you an evening of editing or helped you find your look, you can help keep it growing.</p>
+        <p class="about-actions">
+          <a class="btn btn-primary" href="https://ko-fi.com/ghostsinthemachine1301/goal?g=42" target="_blank" rel="noopener">Support on Ko-fi</a>
+          <a class="btn" href="mailto:leakwiremedia@hotmail.com">Email me</a>
+        </p>
+      </section>
+
+      <section>
+        <h2>Contact</h2>
+        <p>Questions, corrections, or a recipe you'd like to share:<br>
+          <a href="mailto:leakwiremedia@hotmail.com">leakwiremedia@hotmail.com</a></p>
+      </section>
+
+      <section class="about-legal" aria-labelledby="copyrightTitle">
+        <h2 id="copyrightTitle">Copyright</h2>
+        <p><b>&copy; 2026 Bobby L. Banks Jr. All rights reserved.</b></p>
+        <p>JPEG Alchemist CookBook, including its text, design, code and original recipes, is the work of Bobby L. Banks Jr. You're welcome to use the recipes on your own camera and to share photos made with them; a credit is appreciated. Please don't copy, republish or sell the recipes, guide or app, in whole or in part, without written permission.</p>
+        <address>
+          Bobby L. Banks Jr.<br>
+          170 Second St<br>
+          PO Box 873<br>
+          Morton, WA 97356<br>
+          <a href="mailto:leakwiremedia@hotmail.com">leakwiremedia@hotmail.com</a>
+        </address>
+        <p class="about-small">Recipes and guide material adapted from <i>The Big FujiFilmSim Cookbook</i>. Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This app is independent and is not affiliated with or endorsed by Fujifilm.</p>
+      </section>
+    </article>
+   </div>
   </main>
 
   <footer class="site-footer wrap">
-    <p>Free to use. Recipes and guide adapted from <i>The Big FujiFilmSim Cookbook</i>, a Fujifilm X-T1 JPEG recipe guide. If you share photos made with these, a credit is appreciated but never required.</p>
+    <p>&copy; 2026 Bobby L. Banks Jr. All rights reserved. Recipes and guide adapted from <i>The Big FujiFilmSim Cookbook</i>. <a href="#about" data-goto-about>About, contact &amp; support</a></p>
   </footer>
 
   <!-- Recipe detail -->

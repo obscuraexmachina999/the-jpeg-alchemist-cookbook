@@ -102,3 +102,17 @@ The display type is two hand-drawn alphabets, traced into web fonts in `fonts/`:
 - **Alchemist Brush** (`AlchemistBrush.woff2`): bold brush letters with square spirals, upper and lower case. Used for recipe names and section headings.
 
 Both fonts contain only the letters A–Z (and a–z). Digits and punctuation, as in "Portra 400", fall back to the regular UI font. Body text, settings and forms stay in the UI font so they're easy to read. To change where each font is used, see the "Hand-lettered type" block at the end of `styles.css`.
+
+## Colours and type
+
+- **Scheme:** champagne gold letters (`--champagne`), royal purple borders (`--royal`) and midnight backgrounds (`--midnight`). It's used for text boxes, menus, tabs, filter chips and buttons. The variables are at the top of `styles.css`.
+- **Typed input:** everything you type (search, recipe fields, lens names) uses Times New Roman at a comfortable reading size (`--font-input`).
+
+## Copyright
+
+© 2026 Bobby L. Banks Jr. All rights reserved. JPEG Alchemist CookBook, including its text, design, code and original recipes, is the work of Bobby L. Banks Jr. You're welcome to use the recipes on your own camera and to share photos made with them. Please don't copy, republish or sell the recipes, guide or app, in whole or in part, without written permission.
+
+Bobby L. Banks Jr. · 170 Second St · PO Box 873 · Morton, WA 97356 · leakwiremedia@hotmail.com
+Support: https://ko-fi.com/ghostsinthemachine1301/goal?g=42
+
+Recipes and guide material adapted from *The Big FujiFilmSim Cookbook*. Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This project is independent and not affiliated with or endorsed by Fujifilm.
