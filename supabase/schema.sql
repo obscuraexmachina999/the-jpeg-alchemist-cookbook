@@ -1,0 +1,604 @@
+-- ═══════════════════════════════════════════════════════════════════════
+--  JPEG Alchemist CookBook: database schema for Supabase
+--
+--  Run this once in your Supabase project: Dashboard → SQL Editor → New
+--  query → paste this whole file → Run. It is safe to run again; it only
+--  creates what's missing and replaces functions and policies.
+--
+--  What it sets up:
+--    profiles          one per account: username, About me, avatar, banner, theme
+--    profile_links     the link-tree on each profile
+--    user_data         synced drafts, favourites and lens list (private)
+--    shared_recipes    recipes members publish for everyone
+--    feed_posts        the image timeline, with feed_likes and feed_comments
+--    forum_*           categories, threads and replies (incl. "Places to shoot")
+--    reports           content reports for moderation / takedown requests
+--    media bucket      public image storage; each user writes only to their own folder
+--
+--  Security model: Row Level Security on every table. Anyone can read public
+--  content; only signed-in, non-banned users can post; people can only change
+--  their own things; moderation flags can only be changed by admins through
+--  the moderate() function. Make yourself admin after signing up:
+--    update public.profiles set is_admin = true where username = 'your_name';
+-- ═══════════════════════════════════════════════════════════════════════
+
+create extension if not exists citext;
+create extension if not exists pgcrypto;
+
+-- ── Helpers ─────────────────────────────────────────────────────────────
+
+create table if not exists public.profiles (
+  id                uuid primary key references auth.users (id) on delete cascade,
+  username          citext not null unique check (username ~ '^[A-Za-z0-9_]{3,24}$'),
+  display_name      text check (char_length(display_name) <= 60),
+  bio               text check (char_length(bio) <= 1500),
+  camera            text check (char_length(camera) <= 60),
+  location          text check (char_length(location) <= 80),
+  avatar_path       text check (char_length(avatar_path) <= 300),
+  banner_path       text check (char_length(banner_path) <= 300),
+  theme             text not null default 'midnight'
+                    check (theme in ('midnight', 'darkroom', 'velvia', 'chrome', 'acros', 'astia')),
+  is_admin          boolean not null default false,
+  is_banned         boolean not null default false,
+  terms_version     text,
+  accepted_terms_at timestamptz,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and is_admin);
+$$;
+
+create or replace function public.can_post() returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null
+     and exists (select 1 from public.profiles where id = auth.uid() and not is_banned);
+$$;
+
+-- Stamp the author and timestamps server-side so they can't be spoofed.
+create or replace function public.stamp_author() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.author_id := auth.uid();
+    new.created_at := now();
+  else
+    -- author_id can't be changed by users (no column grant); it may only become
+    -- null when the author's account is deleted.
+    if new.author_id is not null then new.author_id := old.author_id; end if;
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+
+-- Simple flood protection: one new row per author per N seconds (tg_argv[0]).
+create or replace function public.rate_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare recent boolean;
+begin
+  execute format('select exists (select 1 from %I.%I where author_id = $1 and created_at > now() - $2::interval)',
+                 tg_table_schema, tg_table_name)
+    into recent using auth.uid(), (tg_argv[0] || ' seconds');
+  if recent then
+    raise exception 'You''re posting too fast. Please wait a few seconds and try again.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.touch_updated() returns trigger
+language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+
+-- Set edited_at when the user-written text changes (not on counter or moderation updates).
+create or replace function public.mark_edited() returns trigger
+language plpgsql as $$
+declare a jsonb := to_jsonb(old); b jsonb := to_jsonb(new);
+begin
+  if a->'title' is distinct from b->'title' or a->'body' is distinct from b->'body'
+     or a->'caption' is distinct from b->'caption' then
+    new.edited_at := now();
+  end if;
+  return new;
+end $$;
+
+-- ── Profiles ────────────────────────────────────────────────────────────
+
+-- Create a profile automatically when someone signs up. The sign-up form
+-- passes username, terms_version and accepted_terms in the user metadata.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  wanted text := new.raw_user_meta_data ->> 'username';
+  name text;
+  n int := 0;
+begin
+  if wanted is null or wanted !~ '^[A-Za-z0-9_]{3,24}$' then
+    wanted := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+  name := wanted;
+  while exists (select 1 from public.profiles where username = name::citext) loop
+    n := n + 1;
+    name := left(wanted, 20) || '_' || n;
+  end loop;
+  insert into public.profiles (id, username, display_name, terms_version, accepted_terms_at)
+  values (new.id, name, nullif(left(coalesce(new.raw_user_meta_data ->> 'display_name', ''), 60), ''),
+          new.raw_user_meta_data ->> 'terms_version',
+          case when (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then now() end);
+  insert into public.user_data (user_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+drop trigger if exists profiles_touch on public.profiles;
+create trigger profiles_touch before update on public.profiles
+  for each row execute function public.touch_updated();
+
+alter table public.profiles enable row level security;
+revoke all on public.profiles from anon, authenticated;
+grant select (id, username, display_name, bio, camera, location, avatar_path, banner_path, theme,
+              is_admin, is_banned, created_at) on public.profiles to anon, authenticated;
+grant update (username, display_name, bio, camera, location, avatar_path, banner_path, theme)
+  on public.profiles to authenticated;
+
+drop policy if exists "profiles are public" on public.profiles;
+create policy "profiles are public" on public.profiles for select using (true);
+drop policy if exists "edit own profile" on public.profiles;
+create policy "edit own profile" on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- ── Link tree ───────────────────────────────────────────────────────────
+
+create table if not exists public.profile_links (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  label      text not null check (char_length(label) between 1 and 60),
+  url        text not null check (char_length(url) <= 500 and url ~* '^https?://[^\s]+$'),
+  position   int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists profile_links_user on public.profile_links (user_id, position);
+
+create or replace function public.limit_links() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.user_id := auth.uid();
+  if (select count(*) from public.profile_links where user_id = new.user_id) >= 25 then
+    raise exception 'A profile can have up to 25 links.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists profile_links_limit on public.profile_links;
+create trigger profile_links_limit before insert on public.profile_links
+  for each row execute function public.limit_links();
+
+alter table public.profile_links enable row level security;
+revoke all on public.profile_links from anon, authenticated;
+grant select on public.profile_links to anon, authenticated;
+grant insert (label, url, position), update (label, url, position), delete on public.profile_links to authenticated;
+drop policy if exists "links are public" on public.profile_links;
+create policy "links are public" on public.profile_links for select using (true);
+drop policy if exists "add own links" on public.profile_links;
+create policy "add own links" on public.profile_links for insert with check (public.can_post());
+drop policy if exists "edit own links" on public.profile_links;
+create policy "edit own links" on public.profile_links for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "delete own links" on public.profile_links;
+create policy "delete own links" on public.profile_links for delete using (user_id = auth.uid());
+
+-- ── Synced personal data (private) ─────────────────────────────────────
+
+create table if not exists public.user_data (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  favourites jsonb not null default '[]' check (jsonb_typeof(favourites) = 'array'),
+  drafts     jsonb not null default '[]' check (jsonb_typeof(drafts) = 'array' and pg_column_size(drafts) < 2000000),
+  lenses     jsonb not null default '[]' check (jsonb_typeof(lenses) = 'array'),
+  deleted    jsonb not null default '[]' check (jsonb_typeof(deleted) = 'array'),
+  updated_at timestamptz not null default now()
+);
+-- (for projects set up with an earlier version of this file)
+alter table public.user_data add column if not exists deleted jsonb not null default '[]';
+drop trigger if exists user_data_touch on public.user_data;
+create trigger user_data_touch before update on public.user_data
+  for each row execute function public.touch_updated();
+
+alter table public.user_data enable row level security;
+revoke all on public.user_data from anon, authenticated;
+grant select, insert (user_id, favourites, drafts, lenses, deleted), update (favourites, drafts, lenses, deleted) on public.user_data to authenticated;
+drop policy if exists "own data only" on public.user_data;
+create policy "own data only" on public.user_data for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ── Shared recipes ──────────────────────────────────────────────────────
+
+create table if not exists public.shared_recipes (
+  id              uuid primary key default gen_random_uuid(),
+  author_id       uuid references public.profiles (id) on delete cascade,
+  source_id       text not null check (char_length(source_id) <= 120),
+  name            text not null check (char_length(name) between 1 and 80),
+  film_simulation text check (char_length(film_simulation) <= 40),
+  recipe          jsonb not null check (jsonb_typeof(recipe) = 'object' and pg_column_size(recipe) < 100000),
+  photos          text[] not null default '{}' check (coalesce(array_length(photos, 1), 0) <= 8),
+  is_hidden       boolean not null default false,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  unique (author_id, source_id)
+);
+create index if not exists shared_recipes_recent on public.shared_recipes (created_at desc);
+
+drop trigger if exists shared_recipes_author on public.shared_recipes;
+create trigger shared_recipes_author before insert or update on public.shared_recipes
+  for each row execute function public.stamp_author();
+drop trigger if exists shared_recipes_touch on public.shared_recipes;
+create trigger shared_recipes_touch before update on public.shared_recipes
+  for each row execute function public.touch_updated();
+drop trigger if exists shared_recipes_rate on public.shared_recipes;
+create trigger shared_recipes_rate before insert on public.shared_recipes
+  for each row execute function public.rate_limit('10');
+
+alter table public.shared_recipes enable row level security;
+revoke all on public.shared_recipes from anon, authenticated;
+grant select on public.shared_recipes to anon, authenticated;
+grant insert (source_id, name, film_simulation, recipe, photos),
+      update (name, film_simulation, recipe, photos), delete on public.shared_recipes to authenticated;
+drop policy if exists "read visible recipes" on public.shared_recipes;
+create policy "read visible recipes" on public.shared_recipes for select
+  using (not is_hidden or author_id = auth.uid() or public.is_admin());
+drop policy if exists "share recipes" on public.shared_recipes;
+create policy "share recipes" on public.shared_recipes for insert with check (public.can_post());
+drop policy if exists "edit own recipes" on public.shared_recipes;
+create policy "edit own recipes" on public.shared_recipes for update
+  using (author_id = auth.uid() and public.can_post()) with check (author_id = auth.uid());
+drop policy if exists "delete own recipes" on public.shared_recipes;
+create policy "delete own recipes" on public.shared_recipes for delete using (author_id = auth.uid());
+
+-- ── Timeline feed ───────────────────────────────────────────────────────
+
+create table if not exists public.feed_posts (
+  id            uuid primary key default gen_random_uuid(),
+  author_id     uuid references public.profiles (id) on delete cascade,
+  caption       text not null default '' check (char_length(caption) <= 2200),
+  images        text[] not null check (coalesce(array_length(images, 1), 0) between 1 and 4),
+  recipe_ref    text check (char_length(recipe_ref) <= 120),
+  recipe_name   text check (char_length(recipe_name) <= 80),
+  like_count    int not null default 0,
+  comment_count int not null default 0,
+  is_hidden     boolean not null default false,
+  created_at    timestamptz not null default now(),
+  edited_at     timestamptz
+);
+create index if not exists feed_recent on public.feed_posts (created_at desc);
+create index if not exists feed_author on public.feed_posts (author_id, created_at desc);
+
+create table if not exists public.feed_likes (
+  post_id    uuid not null references public.feed_posts (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+
+create table if not exists public.feed_comments (
+  id         uuid primary key default gen_random_uuid(),
+  post_id    uuid not null references public.feed_posts (id) on delete cascade,
+  author_id  uuid references public.profiles (id) on delete cascade,
+  body       text not null check (char_length(body) between 1 and 1000),
+  is_hidden  boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists feed_comments_post on public.feed_comments (post_id, created_at);
+
+drop trigger if exists feed_posts_author on public.feed_posts;
+create trigger feed_posts_author before insert or update on public.feed_posts
+  for each row execute function public.stamp_author();
+drop trigger if exists feed_posts_edited on public.feed_posts;
+create trigger feed_posts_edited before update on public.feed_posts
+  for each row execute function public.mark_edited();
+drop trigger if exists feed_posts_rate on public.feed_posts;
+create trigger feed_posts_rate before insert on public.feed_posts
+  for each row execute function public.rate_limit('20');
+drop trigger if exists feed_comments_author on public.feed_comments;
+create trigger feed_comments_author before insert or update on public.feed_comments
+  for each row execute function public.stamp_author();
+drop trigger if exists feed_comments_rate on public.feed_comments;
+create trigger feed_comments_rate before insert on public.feed_comments
+  for each row execute function public.rate_limit('5');
+
+create or replace function public.feed_counts() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'feed_likes' then
+    update public.feed_posts set like_count = (select count(*) from public.feed_likes where post_id = coalesce(new.post_id, old.post_id))
+      where id = coalesce(new.post_id, old.post_id);
+  else
+    update public.feed_posts set comment_count = (select count(*) from public.feed_comments where post_id = coalesce(new.post_id, old.post_id) and not is_hidden)
+      where id = coalesce(new.post_id, old.post_id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists feed_likes_count on public.feed_likes;
+create trigger feed_likes_count after insert or delete on public.feed_likes
+  for each row execute function public.feed_counts();
+drop trigger if exists feed_comments_count on public.feed_comments;
+create trigger feed_comments_count after insert or delete or update of is_hidden on public.feed_comments
+  for each row execute function public.feed_counts();
+
+create or replace function public.like_self() returns trigger
+language plpgsql as $$ begin new.user_id := auth.uid(); return new; end $$;
+drop trigger if exists feed_likes_self on public.feed_likes;
+create trigger feed_likes_self before insert on public.feed_likes
+  for each row execute function public.like_self();
+
+alter table public.feed_posts enable row level security;
+alter table public.feed_likes enable row level security;
+alter table public.feed_comments enable row level security;
+revoke all on public.feed_posts, public.feed_likes, public.feed_comments from anon, authenticated;
+grant select on public.feed_posts, public.feed_likes, public.feed_comments to anon, authenticated;
+grant insert (caption, images, recipe_ref, recipe_name), update (caption, recipe_ref, recipe_name), delete
+  on public.feed_posts to authenticated;
+grant insert (post_id), delete on public.feed_likes to authenticated;
+grant insert (post_id, body), delete on public.feed_comments to authenticated;
+
+drop policy if exists "read visible posts" on public.feed_posts;
+create policy "read visible posts" on public.feed_posts for select
+  using (not is_hidden or author_id = auth.uid() or public.is_admin());
+drop policy if exists "create posts" on public.feed_posts;
+create policy "create posts" on public.feed_posts for insert with check (public.can_post());
+drop policy if exists "edit own posts" on public.feed_posts;
+create policy "edit own posts" on public.feed_posts for update
+  using (author_id = auth.uid() and public.can_post()) with check (author_id = auth.uid());
+drop policy if exists "delete own posts" on public.feed_posts;
+create policy "delete own posts" on public.feed_posts for delete using (author_id = auth.uid() or public.is_admin());
+
+drop policy if exists "likes are public" on public.feed_likes;
+create policy "likes are public" on public.feed_likes for select using (true);
+drop policy if exists "like posts" on public.feed_likes;
+create policy "like posts" on public.feed_likes for insert with check (public.can_post());
+drop policy if exists "unlike" on public.feed_likes;
+create policy "unlike" on public.feed_likes for delete using (user_id = auth.uid());
+
+drop policy if exists "read visible comments" on public.feed_comments;
+create policy "read visible comments" on public.feed_comments for select
+  using (not is_hidden or author_id = auth.uid() or public.is_admin());
+drop policy if exists "comment" on public.feed_comments;
+create policy "comment" on public.feed_comments for insert with check (
+  public.can_post() and exists (select 1 from public.feed_posts p where p.id = post_id and not p.is_hidden));
+drop policy if exists "delete own comments" on public.feed_comments;
+create policy "delete own comments" on public.feed_comments for delete using (
+  author_id = auth.uid() or public.is_admin()
+  or exists (select 1 from public.feed_posts p where p.id = post_id and p.author_id = auth.uid()));
+
+-- ── Forum ───────────────────────────────────────────────────────────────
+
+create table if not exists public.forum_categories (
+  id          text primary key check (id ~ '^[a-z0-9-]{2,40}$'),
+  name        text not null,
+  description text not null default '',
+  position    int not null default 0,
+  kind        text not null default 'discussion' check (kind in ('discussion', 'places')),
+  admin_only  boolean not null default false
+);
+
+insert into public.forum_categories (id, name, description, position, kind, admin_only) values
+  ('announcements', 'Announcements', 'News and updates about the CookBook.', 0, 'discussion', true),
+  ('recipe-talk', 'Recipe talk', 'Share tweaks, compare recipes and ask how a look was made.', 1, 'discussion', false),
+  ('places', 'Places to shoot', 'Locations with photographic value: where, when the light is best, and what to bring.', 2, 'places', false),
+  ('critique', 'Show & critique', 'Post your shots and get friendly, useful feedback.', 3, 'discussion', false),
+  ('gear', 'Gear & lenses', 'Bodies, lenses, adapters and everything in the bag.', 4, 'discussion', false),
+  ('help', 'Help & questions', 'Stuck on a setting or the app? Ask here.', 5, 'discussion', false),
+  ('general', 'General', 'Everything else photographic.', 6, 'discussion', false)
+on conflict (id) do nothing;
+
+create table if not exists public.forum_threads (
+  id              uuid primary key default gen_random_uuid(),
+  category_id     text not null references public.forum_categories (id),
+  author_id       uuid references public.profiles (id) on delete set null,
+  title           text not null check (char_length(title) between 3 and 140),
+  body            text not null check (char_length(body) between 1 and 10000),
+  place_name      text check (char_length(place_name) <= 100),
+  place_region    text check (char_length(place_region) <= 100),
+  place_best_time text check (char_length(place_best_time) <= 100),
+  place_map_url   text check (char_length(place_map_url) <= 500 and place_map_url ~* '^https?://[^\s]+$'),
+  reply_count     int not null default 0,
+  last_post_at    timestamptz not null default now(),
+  is_pinned       boolean not null default false,
+  is_locked       boolean not null default false,
+  is_hidden       boolean not null default false,
+  created_at      timestamptz not null default now(),
+  edited_at       timestamptz
+);
+create index if not exists forum_threads_cat on public.forum_threads (category_id, is_pinned desc, last_post_at desc);
+
+create table if not exists public.forum_posts (
+  id         uuid primary key default gen_random_uuid(),
+  thread_id  uuid not null references public.forum_threads (id) on delete cascade,
+  author_id  uuid references public.profiles (id) on delete set null,
+  body       text not null check (char_length(body) between 1 and 10000),
+  is_hidden  boolean not null default false,
+  created_at timestamptz not null default now(),
+  edited_at  timestamptz
+);
+create index if not exists forum_posts_thread on public.forum_posts (thread_id, created_at);
+
+drop trigger if exists forum_threads_author on public.forum_threads;
+create trigger forum_threads_author before insert or update on public.forum_threads
+  for each row execute function public.stamp_author();
+drop trigger if exists forum_threads_rate on public.forum_threads;
+create trigger forum_threads_rate before insert on public.forum_threads
+  for each row execute function public.rate_limit('30');
+drop trigger if exists forum_posts_author on public.forum_posts;
+create trigger forum_posts_author before insert or update on public.forum_posts
+  for each row execute function public.stamp_author();
+drop trigger if exists forum_posts_rate on public.forum_posts;
+create trigger forum_posts_rate before insert on public.forum_posts
+  for each row execute function public.rate_limit('10');
+
+drop trigger if exists forum_threads_edited on public.forum_threads;
+create trigger forum_threads_edited before update on public.forum_threads
+  for each row execute function public.mark_edited();
+drop trigger if exists forum_posts_edited on public.forum_posts;
+create trigger forum_posts_edited before update on public.forum_posts
+  for each row execute function public.mark_edited();
+
+create or replace function public.thread_counts() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare t uuid := coalesce(new.thread_id, old.thread_id);
+begin
+  update public.forum_threads set
+    reply_count = (select count(*) from public.forum_posts where thread_id = t and not is_hidden),
+    last_post_at = greatest(created_at, coalesce((select max(created_at) from public.forum_posts where thread_id = t and not is_hidden), created_at))
+  where id = t;
+  return null;
+end $$;
+drop trigger if exists forum_posts_count on public.forum_posts;
+create trigger forum_posts_count after insert or delete or update of is_hidden on public.forum_posts
+  for each row execute function public.thread_counts();
+
+alter table public.forum_categories enable row level security;
+alter table public.forum_threads enable row level security;
+alter table public.forum_posts enable row level security;
+revoke all on public.forum_categories, public.forum_threads, public.forum_posts from anon, authenticated;
+grant select on public.forum_categories, public.forum_threads, public.forum_posts to anon, authenticated;
+grant insert (category_id, title, body, place_name, place_region, place_best_time, place_map_url),
+      update (title, body, place_name, place_region, place_best_time, place_map_url), delete
+  on public.forum_threads to authenticated;
+grant insert (thread_id, body), update (body), delete on public.forum_posts to authenticated;
+
+drop policy if exists "categories are public" on public.forum_categories;
+create policy "categories are public" on public.forum_categories for select using (true);
+
+drop policy if exists "read visible threads" on public.forum_threads;
+create policy "read visible threads" on public.forum_threads for select
+  using (not is_hidden or author_id = auth.uid() or public.is_admin());
+drop policy if exists "start threads" on public.forum_threads;
+create policy "start threads" on public.forum_threads for insert with check (
+  public.can_post() and exists (select 1 from public.forum_categories c
+                                where c.id = category_id and (not c.admin_only or public.is_admin())));
+drop policy if exists "edit own threads" on public.forum_threads;
+create policy "edit own threads" on public.forum_threads for update
+  using (author_id = auth.uid() and public.can_post() and not is_locked) with check (author_id = auth.uid());
+drop policy if exists "delete own threads" on public.forum_threads;
+create policy "delete own threads" on public.forum_threads for delete using (author_id = auth.uid() or public.is_admin());
+
+drop policy if exists "read visible replies" on public.forum_posts;
+create policy "read visible replies" on public.forum_posts for select
+  using (not is_hidden or author_id = auth.uid() or public.is_admin());
+drop policy if exists "reply" on public.forum_posts;
+create policy "reply" on public.forum_posts for insert with check (
+  public.can_post() and exists (select 1 from public.forum_threads t
+                                where t.id = thread_id and not t.is_locked and not t.is_hidden));
+drop policy if exists "edit own replies" on public.forum_posts;
+create policy "edit own replies" on public.forum_posts for update
+  using (author_id = auth.uid() and public.can_post()) with check (author_id = auth.uid());
+drop policy if exists "delete own replies" on public.forum_posts;
+create policy "delete own replies" on public.forum_posts for delete using (author_id = auth.uid() or public.is_admin());
+
+-- ── Reports and moderation ──────────────────────────────────────────────
+
+create table if not exists public.reports (
+  id          uuid primary key default gen_random_uuid(),
+  reporter_id uuid references auth.users (id) on delete set null,
+  target_type text not null check (target_type in ('thread', 'reply', 'post', 'comment', 'recipe', 'profile')),
+  target_id   uuid not null,
+  reason      text not null check (reason in ('spam', 'harassment', 'illegal', 'copyright', 'nudity', 'privacy', 'other')),
+  details     text check (char_length(details) <= 2000),
+  created_at  timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolution  text check (char_length(resolution) <= 500)
+);
+
+create or replace function public.report_self() returns trigger
+language plpgsql as $$ begin new.reporter_id := auth.uid(); new.created_at := now(); return new; end $$;
+drop trigger if exists reports_self on public.reports;
+create trigger reports_self before insert on public.reports
+  for each row execute function public.report_self();
+
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+grant insert (target_type, target_id, reason, details) on public.reports to authenticated;
+grant select on public.reports to authenticated;
+drop policy if exists "file reports" on public.reports;
+create policy "file reports" on public.reports for insert with check (auth.uid() is not null);
+drop policy if exists "admins read reports" on public.reports;
+create policy "admins read reports" on public.reports for select using (public.is_admin());
+
+-- Admin-only moderation. Actions: hide, unhide, lock, unlock, pin, unpin (threads),
+-- ban, unban (profiles), resolve (reports; note goes in p_note).
+create or replace function public.moderate(p_type text, p_id uuid, p_action text, p_note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if p_type = 'report' and p_action = 'resolve' then
+    update public.reports set resolved_at = now(), resolution = left(p_note, 500) where id = p_id;
+  elsif p_type = 'profile' and p_action in ('ban', 'unban') then
+    update public.profiles set is_banned = (p_action = 'ban') where id = p_id and id <> auth.uid();
+  elsif p_action in ('hide', 'unhide') then
+    case p_type
+      when 'thread'  then update public.forum_threads  set is_hidden = (p_action = 'hide') where id = p_id;
+      when 'reply'   then update public.forum_posts    set is_hidden = (p_action = 'hide') where id = p_id;
+      when 'post'    then update public.feed_posts     set is_hidden = (p_action = 'hide') where id = p_id;
+      when 'comment' then update public.feed_comments  set is_hidden = (p_action = 'hide') where id = p_id;
+      when 'recipe'  then update public.shared_recipes set is_hidden = (p_action = 'hide') where id = p_id;
+      else raise exception 'Unknown type %', p_type;
+    end case;
+  elsif p_type = 'thread' and p_action in ('lock', 'unlock') then
+    update public.forum_threads set is_locked = (p_action = 'lock') where id = p_id;
+  elsif p_type = 'thread' and p_action in ('pin', 'unpin') then
+    update public.forum_threads set is_pinned = (p_action = 'pin') where id = p_id;
+  else
+    raise exception 'Unknown action % for %', p_action, p_type;
+  end if;
+end $$;
+revoke all on function public.moderate(text, uuid, text, text) from public, anon;
+grant execute on function public.moderate(text, uuid, text, text) to authenticated;
+
+-- Record acceptance of a new version of the Terms.
+create or replace function public.accept_terms(p_version text) returns void
+language sql security definer set search_path = public as $$
+  update public.profiles set terms_version = left(p_version, 20), accepted_terms_at = now() where id = auth.uid();
+$$;
+revoke all on function public.accept_terms(text) from public, anon;
+grant execute on function public.accept_terms(text) to authenticated;
+
+-- The signed-in user's own consent record (not public).
+create or replace function public.my_terms() returns table (terms_version text, accepted_terms_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select terms_version, accepted_terms_at from public.profiles where id = auth.uid();
+$$;
+revoke all on function public.my_terms() from public, anon;
+grant execute on function public.my_terms() to authenticated;
+
+-- Right to erasure: deletes the account and everything that cascades from it.
+-- Forum threads and replies stay but lose their author ("[deleted]").
+-- The app removes the user's uploaded files from storage before calling this.
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in' using errcode = '42501'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+-- ── Image storage ───────────────────────────────────────────────────────
+-- One public bucket. Files live under "<user id>/...", and only that user can
+-- write, replace or delete them. Max 5 MB, JPEG/PNG/WebP only.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('media', 'media', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "media: upload to own folder" on storage.objects;
+create policy "media: upload to own folder" on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text and public.can_post());
+drop policy if exists "media: replace own files" on storage.objects;
+create policy "media: replace own files" on storage.objects for update to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "media: delete own files" on storage.objects;
+create policy "media: delete own files" on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "media: list own files" on storage.objects;
+create policy "media: list own files" on storage.objects for select to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);

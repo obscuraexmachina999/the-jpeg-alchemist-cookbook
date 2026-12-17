@@ -18,13 +18,23 @@
       </a>
       <nav class="tabs" aria-label="Sections">
         <button type="button" data-view="recipes" aria-current="page">Recipes</button>
+        <button type="button" data-view="feed" aria-current="false" data-community hidden>Feed</button>
+        <button type="button" data-view="forum" aria-current="false" data-community hidden>Forum</button>
         <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
         <button type="button" data-view="guide" aria-current="false">Guide</button>
         <button type="button" data-view="about" aria-current="false">About</button>
       </nav>
+      <div class="header-actions">
+      <a class="btn account-btn" id="accountBtn" href="#account" data-community hidden>Sign in</a>
       <button class="btn btn-primary" id="newRecipeBtn" type="button" aria-label="New recipe">+ New<span class="long"> recipe</span></button>
+      </div>
     </div>
   </header>
+  <p class="demo-banner" id="demoBanner" hidden><b>Demo mode.</b> Accounts, posts and photos here are pretend and stay in this browser. Nothing is sent anywhere.</p>
+  <div class="terms-bar" id="termsBar" role="region" aria-label="Updated terms" hidden>
+    <p>We've updated our <a href="#legal/terms">Terms</a> and <a href="#legal/privacy">Privacy Policy</a>. Please review them; by continuing to use your account you accept the new versions.</p>
+    <button type="button" class="btn btn-primary btn-small" id="acceptTermsBtn">I accept</button>
+  </div>
 
   <main class="wrap">
    <div id="viewRecipes">
@@ -93,6 +103,17 @@
     <div class="lens-head"><h2>Your kit</h2><button type="button" class="btn" id="copyLensesBtn" hidden>Copy list</button></div>
     <ul class="lens-list" id="lensList"></ul>
    </div>
+   <div id="viewFeed" hidden></div>
+   <div id="viewForum" hidden></div>
+   <div id="viewAccount" hidden></div>
+   <div id="viewProfile" hidden></div>
+   <div id="viewLegal" hidden>
+    <div class="legal">
+      <nav class="legal-nav" id="legalNav" aria-label="Legal documents"></nav>
+      <article class="legal-doc" id="legalDoc"></article>
+    </div>
+   </div>
+
    <div id="viewAbout" hidden>
     <article class="about">
       <h1>About the CookBook</h1>
@@ -159,6 +180,7 @@
 
   <footer class="site-footer wrap">
     <p>&copy; 2026 Bobby L. Banks Jr. All rights reserved. <a href="#about" data-goto-about>About, contact &amp; support</a></p>
+    <nav class="legal-links" aria-label="Legal"><a href="#legal/terms">Terms</a><a href="#legal/privacy">Privacy</a><a href="#legal/guidelines">Community Guidelines</a><a href="#legal/copyright">Copyright &amp; DMCA</a><a href="#legal/cookies">Cookies &amp; storage</a><a href="#legal/disclaimer">Disclaimer</a></nav>
   </footer>
 
   <!-- Recipe detail -->
@@ -186,6 +208,37 @@
     </form>
   </dialog>
 
+  <!-- Report something -->
+  <dialog id="reportDialog" class="modal modal-small">
+    <form class="modal-body stack" id="reportForm">
+      <div class="modal-head"><h2>Report <span id="reportWhat">this</span></h2>
+        <button class="icon-btn" type="submit" value="cancel" formnovalidate aria-label="Close">×</button></div>
+      <div class="pad stack">
+        <label>What's wrong?
+          <select name="reason" required>
+            <option value="spam">Spam or advertising</option>
+            <option value="harassment">Harassment or hate</option>
+            <option value="nudity">Nudity or sexual content</option>
+            <option value="privacy">Shares someone's private information</option>
+            <option value="copyright">Copyright infringement</option>
+            <option value="illegal">Illegal content</option>
+            <option value="other">Something else</option>
+          </select></label>
+        <label>Details (optional)<textarea name="details" rows="3" maxlength="2000"></textarea></label>
+        <p class="muted small">For copyright claims, please also follow the <a href="#legal/copyright">takedown steps</a>.</p>
+        <p class="actions-row"><button class="btn btn-primary" type="submit">Send report</button><button class="btn" type="submit" value="cancel" formnovalidate>Cancel</button></p>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Photo viewer -->
+  <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
+    <button type="button" class="icon-btn lb-close" data-close aria-label="Close">×</button>
+    <button type="button" class="icon-btn lb-prev" data-lb="-1" aria-label="Previous photo">‹</button>
+    <figure><img id="lightboxImg" alt=""><figcaption id="lightboxCaption"></figcaption></figure>
+    <button type="button" class="icon-btn lb-next" data-lb="1" aria-label="Next photo">›</button>
+  </dialog>
+
   <div class="toast" id="toast" role="status"></div>
 
   <script src="cameras.js"></script>
@@ -193,6 +246,10 @@
   <script src="filmbox.js"></script>
   <script src="recipes.js"></script>
   <script src="guide.js"></script>
+  <script src="config.js"></script>
+  <script src="legal.js"></script>
+  <script src="community.js"></script>
   <script src="app.js"></script>
+  <script src="community-ui.js"></script>
 </body>
 </html>
