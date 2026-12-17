@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JPEG Alchemist CookBook</title>
+  <meta name="claude:search" content="JPEG Alchemist CookBook, a browsable collection of film simulation recipes: in-camera colour settings such as film simulation, grain, white balance shift, highlight and shadow tone. Search and filter recipes, open one to see every setting, copy it, favourite it, or draft your own. Dark, photo-lab styled card gallery, like a preset library.">
+  <meta name="description" content="A collection of film simulation recipes, free to browse, copy and use.">
+  <meta name="author" content="Bobby L. Banks Jr.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#" data-home>
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>JPEG Alchemist CookBook</span>
+      </a>
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" data-view="recipes" aria-current="page">Recipes</button>
+        <button type="button" data-view="feed" aria-current="false" data-community hidden>Feed</button>
+        <button type="button" data-view="forum" aria-current="false" data-community hidden>Forum</button>
+        <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
+        <button type="button" data-view="guide" aria-current="false">Guide</button>
+        <button type="button" data-view="about" aria-current="false">About</button>
+      </nav>
+      <div class="header-actions">
+      <a class="btn account-btn" id="accountBtn" href="#account" data-community hidden>Sign in</a>
+      <button class="btn btn-primary" id="newRecipeBtn" type="button" aria-label="New recipe">+ New<span class="long"> recipe</span></button>
+      </div>
+    </div>
+  </header>
+  <p class="demo-banner" id="demoBanner" hidden><b>Demo mode.</b> Accounts, posts and photos here are pretend and stay in this browser. Nothing is sent anywhere.</p>
+  <div class="terms-bar" id="termsBar" role="region" aria-label="Updated terms" hidden>
+    <p>We've updated our <a href="#legal/terms">Terms</a> and <a href="#legal/privacy">Privacy Policy</a>. Please review them; by continuing to use your account you accept the new versions.</p>
+    <button type="button" class="btn btn-primary btn-small" id="acceptTermsBtn">I accept</button>
+  </div>
+
+  <main class="wrap">
+   <div id="viewRecipes">
+    <section class="intro">
+      <h1>Film recipes for your X Series camera</h1>
+      <p>Find a look, check it works on your body, dial it into a custom setting and go shoot. Save your own versions as you go, and share the ones you love.</p>
+      <p class="stats" id="stats"></p>
+    </section>
+
+    <section class="guide" aria-labelledby="guideTitle">
+      <div class="guide-head">
+        <h2 id="guideTitle">Film simulations</h2>
+        <p>Tap one to see its recipes</p>
+      </div>
+      <div class="sims" id="sims"></div>
+    </section>
+
+    <section class="controls" aria-label="Search and filter">
+      <input id="search" type="search" placeholder="Search by name, tag, mood…" aria-label="Search recipes">
+      <select id="filterSim" aria-label="Filter by film simulation"><option value="">All film simulations</option></select>
+      <select id="filterBody" aria-label="Filter by camera body"><option value="">All camera bodies</option></select>
+      <select id="filterSensor" aria-label="Filter by sensor"><option value="">All sensors</option></select>
+      <select id="filterStatus" aria-label="Filter by status">
+        <option value="">All recipes</option>
+        <option value="ready">Tested</option>
+        <option value="drafted">Drafted, needs testing</option>
+        <option value="idea">Ideas, settings to come</option>
+      </select>
+      <select id="sort" aria-label="Sort">
+        <option value="book">Sort: featured</option>
+        <option value="ready">Sort: tested first</option>
+        <option value="name">Sort: A–Z</option>
+        <option value="sim">Sort: film simulation</option>
+        <option value="favs">Sort: favourites first</option>
+      </select>
+    </section>
+
+    <div class="tagbar" id="tagbar" aria-label="Collections"></div>
+    <section class="coll-info" id="collInfo" hidden></section>
+    <p class="count" id="count"></p>
+    <section class="grid" id="grid" aria-live="polite"></section>
+   </div>
+
+   <div id="viewGuide" hidden>
+    <div class="guide-layout">
+      <nav class="guide-nav" id="guideNav" aria-label="Guide contents">
+        <input type="search" id="guideSearch" placeholder="Search the guide…" aria-label="Search the guide" autocomplete="off">
+        <div id="guideNavList"></div>
+      </nav>
+      <select id="guideSelect" class="guide-select" aria-label="Guide contents"></select>
+      <article class="guide-article" id="guideArticle"></article>
+    </div>
+   </div>
+
+   <div id="viewLenses" hidden>
+    <section class="intro">
+      <h1>My lenses</h1>
+      <p>Add the lenses you own. They're saved in this browser and appear as one-tap picks under <b>Lenses Used</b> when you log a recipe.</p>
+    </section>
+    <form class="lens-form" id="lensForm">
+      <label>Lens<textarea id="lensInput" rows="1" placeholder="e.g. XF 23mm f/2 R WR" autocomplete="off"></textarea></label>
+      <label>Note (optional)<input id="lensNote" placeholder="e.g. everyday street lens" autocomplete="off"></label>
+      <button class="btn btn-primary" type="submit">Add lens</button>
+    </form>
+    <p class="lens-hint">Adding several? Paste them one per line, or separate them with semicolons.</p>
+    <div class="lens-head"><h2>Your kit</h2><button type="button" class="btn" id="copyLensesBtn" hidden>Copy list</button></div>
+    <ul class="lens-list" id="lensList"></ul>
+   </div>
+   <div id="viewFeed" hidden></div>
+   <div id="viewForum" hidden></div>
+   <div id="viewAccount" hidden></div>
+   <div id="viewProfile" hidden></div>
+   <div id="viewLegal" hidden>
+    <div class="legal">
+      <nav class="legal-nav" id="legalNav" aria-label="Legal documents"></nav>
+      <article class="legal-doc" id="legalDoc"></article>
+    </div>
+   </div>
+
+   <div id="viewAbout" hidden>
+    <article class="about">
+      <h1>About the CookBook</h1>
+      <p class="about-lead">Film-like colour, straight out of camera. No editing required.</p>
+
+      <section>
+        <h2>The problem</h2>
+        <p>You chose a Fujifilm for its colour. Then the evenings went to editing software, chasing a look the camera could have made on its own. The settings that get you there are scattered across forums, videos and screenshots, written for different camera bodies, and half of them never say which one.</p>
+      </section>
+
+      <section>
+        <h2>The fix</h2>
+        <p><b>JPEG Alchemist CookBook</b> puts film simulation recipes in one place, each written in the same journal template and tied to the camera body it was made on. Open a recipe and every setting is there, in the same order every time, ready to dial in.</p>
+        <ul class="about-list">
+          <li><b>Base recipes</b> for each film simulation, the clean starting point for everything else.</li>
+          <li><b>Tested recipes</b> and <b>drafted recipes</b>, with drafts clearly marked until they've been shot and proven.</li>
+          <li><b>A guide</b> to each film simulation and every setting, so you know what you're changing and why.</li>
+          <li><b>Works across the X Series.</b> Every recipe shows the body it was written on, and the guide explains which settings your camera has.</li>
+          <li><b>Your kit and your versions.</b> Save your own takes with photos and the lenses you used. They stay in your browser, and sync when you sign in.</li>
+          <li><b>A growing library.</b> New recipes are added all the time, and members can share theirs with everyone.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How to use it</h2>
+        <ol class="about-steps">
+          <li><b>Find a look.</b> Search by mood, light, season or film simulation.</li>
+          <li><b>Dial it in.</b> Copy the settings into a custom slot on your camera.</li>
+          <li><b>Go shoot.</b> Then save your own version, with photos, as a draft.</li>
+        </ol>
+      </section>
+
+      <section class="about-cta">
+        <h2>Support the CookBook</h2>
+        <p>The CookBook is free to use. If it has saved you an evening of editing or helped you find your look, you can help keep it growing.</p>
+        <p class="about-actions">
+          <a class="btn btn-primary" href="https://ko-fi.com/ghostsinthemachine1301/goal?g=42" target="_blank" rel="noopener">Support on Ko-fi</a>
+          <a class="btn" href="mailto:leakwiremedia@hotmail.com">Email me</a>
+        </p>
+      </section>
+
+      <section>
+        <h2>Contact</h2>
+        <p>Questions, corrections, or a recipe you'd like to share:<br>
+          <a href="mailto:leakwiremedia@hotmail.com">leakwiremedia@hotmail.com</a></p>
+      </section>
+
+      <section class="about-legal" aria-labelledby="copyrightTitle">
+        <h2 id="copyrightTitle">Copyright</h2>
+        <p><b>&copy; 2026 Bobby L. Banks Jr. All rights reserved.</b></p>
+        <p>JPEG Alchemist CookBook, including its text, design, code and original recipes, is the work of Bobby L. Banks Jr. You're welcome to use the recipes on your own camera and to share photos made with them; a credit is appreciated. Please don't copy, republish or sell the recipes, guide or app, in whole or in part, without written permission.</p>
+        <address>
+          Bobby L. Banks Jr.<br>
+          170 Second St<br>
+          PO Box 873<br>
+          Morton, WA 98356<br>
+          <a href="mailto:leakwiremedia@hotmail.com">leakwiremedia@hotmail.com</a>
+        </address>
+        <p class="about-small">Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This app is independent and is not affiliated with or endorsed by Fujifilm.</p>
+      </section>
+    </article>
+   </div>
+  </main>
+
+  <footer class="site-footer wrap">
+    <p>&copy; 2026 Bobby L. Banks Jr. All rights reserved. <a href="#about" data-goto-about>About, contact &amp; support</a></p>
+    <nav class="legal-links" aria-label="Legal"><a href="#legal/terms">Terms</a><a href="#legal/privacy">Privacy</a><a href="#legal/guidelines">Community Guidelines</a><a href="#legal/copyright">Copyright &amp; DMCA</a><a href="#legal/cookies">Cookies &amp; storage</a><a href="#legal/disclaimer">Disclaimer</a></nav>
+  </footer>
+
+  <!-- Recipe detail -->
+  <dialog id="detail" class="modal">
+    <div class="modal-body" id="detailBody"></div>
+  </dialog>
+
+  <!-- New / edit recipe -->
+  <dialog id="editor" class="modal">
+    <form class="modal-body editor" id="editorForm" method="dialog">
+      <div class="modal-head">
+        <h2 id="editorTitle">New recipe</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
+      </div>
+      <p class="hint">Drafts are saved in this browser only. To publish one for everyone, use <b>Copy as code</b> and paste it into <code>recipes.js</code>.</p>
+      <div class="editor-preview" id="editorPreview" aria-live="polite"></div>
+      <div class="form-grid" id="editorFields"></div>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="deleteDraftBtn" hidden>Delete draft</button>
+        <span class="spacer"></span>
+        <button class="btn" type="button" id="downloadPhotosBtn" hidden>Download photos</button>
+        <button class="btn" type="button" id="copyCodeBtn">Copy as code</button>
+        <button class="btn btn-primary" type="submit">Save draft</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Report something -->
+  <dialog id="reportDialog" class="modal modal-small">
+    <form class="modal-body stack" id="reportForm">
+      <div class="modal-head"><h2>Report <span id="reportWhat">this</span></h2>
+        <button class="icon-btn" type="submit" value="cancel" formnovalidate aria-label="Close">×</button></div>
+      <div class="pad stack">
+        <label>What's wrong?
+          <select name="reason" required>
+            <option value="spam">Spam or advertising</option>
+            <option value="harassment">Harassment or hate</option>
+            <option value="nudity">Nudity or sexual content</option>
+            <option value="privacy">Shares someone's private information</option>
+            <option value="copyright">Copyright infringement</option>
+            <option value="illegal">Illegal content</option>
+            <option value="other">Something else</option>
+          </select></label>
+        <label>Details (optional)<textarea name="details" rows="3" maxlength="2000"></textarea></label>
+        <p class="muted small">For copyright claims, please also follow the <a href="#legal/copyright">takedown steps</a>.</p>
+        <p class="actions-row"><button class="btn btn-primary" type="submit">Send report</button><button class="btn" type="submit" value="cancel" formnovalidate>Cancel</button></p>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Photo viewer -->
+  <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
+    <button type="button" class="icon-btn lb-close" data-close aria-label="Close">×</button>
+    <button type="button" class="icon-btn lb-prev" data-lb="-1" aria-label="Previous photo">‹</button>
+    <figure><img id="lightboxImg" alt=""><figcaption id="lightboxCaption"></figcaption></figure>
+    <button type="button" class="icon-btn lb-next" data-lb="1" aria-label="Next photo">›</button>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="cameras.js"></script>
+  <script src="photos.js"></script>
+  <script src="filmbox.js"></script>
+  <script src="recipes.js"></script>
+  <script src="guide.js"></script>
+  <script src="config.js"></script>
+  <script src="legal.js"></script>
+  <script src="community.js"></script>
+  <script src="app.js"></script>
+  <script src="community-ui.js"></script>
+</body>
+</html>

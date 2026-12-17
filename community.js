@@ -1,0 +1,303 @@
+/*
+ * Community data layer: accounts, profiles, link tree, feed, forum,
+ * shared recipes, sync and reports, all stored in Supabase.
+ *
+ * Everything here is off until config.js has a Supabase URL and anon key
+ * (or demo: true, which swaps in the in-browser stand-in from demo-backend.js).
+ * The UI lives in community-ui.js; this file only talks to the backend.
+ */
+window.Community = (() => {
+  "use strict";
+  const cfg = window.CB_CONFIG || {};
+  const enabled = !!(cfg.demo || (cfg.supabaseUrl && cfg.supabaseAnonKey));
+  const PROFILE_COLS = "id, username, display_name, bio, camera, location, avatar_path, banner_path, theme, is_admin, is_banned, created_at";
+  const AUTHOR = "author:profiles(id, username, display_name, avatar_path, is_admin)";
+  const PAGE = 20;
+
+  let sb = null;            // Supabase client
+  let session = null;
+  let me = null;            // my profile row
+  const listeners = new Set();
+  const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+
+  // Turn Supabase/PostgREST errors into one plain sentence.
+  function friendly(error) {
+    if (!error) return "";
+    const m = error.message || String(error);
+    if (/Invalid login credentials/i.test(m)) return "That email and password don't match an account.";
+    if (/Email not confirmed/i.test(m)) return "Please confirm your email first: check your inbox for the link we sent.";
+    if (/User already registered/i.test(m)) return "There's already an account with that email. Try signing in, or reset your password.";
+    if (/profiles_username_key|duplicate key.*username/i.test(m)) return "That username is taken. Try another.";
+    if (/Password should be at least/i.test(m)) return "Your password needs to be at least 8 characters.";
+    if (/row-level security|permission denied|Not allowed/i.test(m)) return me && me.is_banned
+      ? "Your account is suspended, so you can't post right now." : "You don't have permission to do that.";
+    if (/too fast/i.test(m)) return "You're posting too fast. Please wait a few seconds and try again.";
+    if (/rate limit/i.test(m)) return "Too many attempts. Please wait a minute and try again.";
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Couldn't reach the server. Check your connection and try again.";
+    if (/check constraint/i.test(m)) return "Something in that form isn't allowed (too long, or in the wrong format).";
+    return m;
+  }
+  const must = ({ data, error }) => { if (error) throw new Error(friendly(error)); return data; };
+
+  function loadLibrary() {
+    if (window.supabase) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = cfg.demo ? "demo-backend.js" : "vendor/supabase.js";
+      s.onload = resolve; s.onerror = () => reject(new Error("Couldn't load the sign-in library."));
+      document.head.append(s);
+    });
+  }
+
+  const siteUrl = () => cfg.siteUrl || (location.origin + location.pathname);
+
+  async function init() {
+    if (!enabled) return false;
+    await loadLibrary();
+    sb = window.supabase.createClient(cfg.supabaseUrl || "https://demo.invalid", cfg.supabaseAnonKey || "demo", {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
+    });
+    sb.auth.onAuthStateChange((event, s) => {
+      session = s;
+      if (event === "PASSWORD_RECOVERY") api.recovering = true;
+      // Load the profile outside the callback (Supabase recommends not awaiting in it).
+      setTimeout(async () => {
+        await refreshMe();
+        emit();
+        if (event === "SIGNED_IN") api.onSignedIn && api.onSignedIn();
+      });
+    });
+    const { data } = await sb.auth.getSession();
+    session = data.session;
+    if (new URLSearchParams(location.search).has("reset") && session) api.recovering = true;
+    await refreshMe();
+    // Tidy the URL after an email link (?code=... / ?reset=1).
+    if (/[?&](code|reset|error)=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
+    return true;
+  }
+
+  async function refreshMe() {
+    if (!session) { me = null; return; }
+    const { data } = await sb.from("profiles").select(PROFILE_COLS).eq("id", session.user.id).maybeSingle();
+    me = data || null;
+  }
+
+  // ── Auth ──────────────────────────────────────────────────────
+  async function signUp({ email, password, username, termsVersion }) {
+    const data = must(await sb.auth.signUp({
+      email, password,
+      options: { emailRedirectTo: siteUrl(), data: { username, accepted_terms: "true", terms_version: termsVersion } }
+    }));
+    return { needsConfirmation: !data.session };
+  }
+  const usernameFree = async name => !(must(await sb.from("profiles").select("id").ilike("username", name).limit(1)) || []).length;
+  async function signIn(email, password) { must(await sb.auth.signInWithPassword({ email, password })); }
+  async function signOut() { await sb.auth.signOut(); session = null; me = null; emit(); }
+  async function sendReset(email) { must(await sb.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() + "?reset=1#account" })); }
+  async function setPassword(password) { must(await sb.auth.updateUser({ password })); api.recovering = false; }
+  async function setEmail(email) { must(await sb.auth.updateUser({ email }, { emailRedirectTo: siteUrl() })); }
+  async function myTerms() { return (must(await sb.rpc("my_terms")) || [])[0] || null; }
+  async function acceptTerms(version) { must(await sb.rpc("accept_terms", { p_version: version })); }
+
+  // ── Media ─────────────────────────────────────────────────────
+  const mediaUrl = path => !path ? "" : /^https?:/.test(path) ? path : sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  async function upload(fileOrBlob, folder, max = 2048) {
+    if (!session) throw new Error("Please sign in first.");
+    if (fileOrBlob.type && !/^image\//.test(fileOrBlob.type)) throw new Error("Only image files can be uploaded.");
+    let blob = await PhotoStore.compress(fileOrBlob, max, 0.85);
+    if (blob.size > 4.8e6) blob = await PhotoStore.compress(fileOrBlob, Math.round(max * 0.7), 0.8);
+    const path = `${session.user.id}/${folder}/${rid()}.jpg`;
+    must(await sb.storage.from("media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }));
+    return path;
+  }
+  async function removeMedia(paths) {
+    const mine = (paths || []).filter(p => p && session && p.startsWith(session.user.id + "/"));
+    if (mine.length) await sb.storage.from("media").remove(mine);
+  }
+
+  // ── Profiles and links ────────────────────────────────────────
+  async function profileByUsername(username) {
+    return must(await sb.from("profiles").select(PROFILE_COLS).ilike("username", username).maybeSingle());
+  }
+  async function updateProfile(fields) {
+    const allowed = ["username", "display_name", "bio", "camera", "location", "avatar_path", "banner_path", "theme"];
+    const patch = Object.fromEntries(Object.entries(fields).filter(([k]) => allowed.includes(k)));
+    const old = { avatar_path: me.avatar_path, banner_path: me.banner_path };
+    must(await sb.from("profiles").update(patch).eq("id", me.id));
+    ["avatar_path", "banner_path"].forEach(k => { if (k in patch && old[k] && old[k] !== patch[k]) removeMedia([old[k]]); });
+    await refreshMe(); emit();
+  }
+  async function links(userId) {
+    return must(await sb.from("profile_links").select("id, label, url, position").eq("user_id", userId).order("position").order("created_at"));
+  }
+  async function addLink(label, url, position) { must(await sb.from("profile_links").insert({ label, url, position })); }
+  async function updateLink(id, patch) { must(await sb.from("profile_links").update(patch).eq("id", id)); }
+  async function deleteLink(id) { must(await sb.from("profile_links").delete().eq("id", id)); }
+
+  // ── Feed ──────────────────────────────────────────────────────
+  const POST_COLS = `id, author_id, caption, images, recipe_ref, recipe_name, like_count, comment_count, is_hidden, created_at, edited_at, ${AUTHOR}`;
+  async function feed({ page = 0, authorId = null } = {}) {
+    let q = sb.from("feed_posts").select(POST_COLS).order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+    if (authorId) q = q.eq("author_id", authorId);
+    const posts = must(await q) || [];
+    if (session && posts.length) {
+      const liked = must(await sb.from("feed_likes").select("post_id").eq("user_id", session.user.id).in("post_id", posts.map(p => p.id))) || [];
+      const set = new Set(liked.map(l => l.post_id));
+      posts.forEach(p => { p.liked = set.has(p.id); });
+    }
+    return { posts, more: posts.length === PAGE };
+  }
+  async function createPost({ files, caption, recipeRef, recipeName }) {
+    const images = [];
+    try {
+      for (const f of files) images.push(await upload(f, "feed"));
+      return must(await sb.from("feed_posts").insert({ caption, images, recipe_ref: recipeRef || null, recipe_name: recipeName || null }).select("id").single());
+    } catch (e) { await removeMedia(images); throw e; }
+  }
+  async function deletePost(post) {
+    must(await sb.from("feed_posts").delete().eq("id", post.id));
+    if (session && post.author_id === session.user.id) removeMedia(post.images);
+  }
+  async function like(postId, on) {
+    if (on) must(await sb.from("feed_likes").insert({ post_id: postId }));
+    else must(await sb.from("feed_likes").delete().eq("post_id", postId).eq("user_id", session.user.id));
+  }
+  async function comments(postId) {
+    return must(await sb.from("feed_comments").select(`id, post_id, author_id, body, is_hidden, created_at, ${AUTHOR}`).eq("post_id", postId).order("created_at"));
+  }
+  async function addComment(postId, body) { must(await sb.from("feed_comments").insert({ post_id: postId, body })); }
+  async function deleteComment(id) { must(await sb.from("feed_comments").delete().eq("id", id)); }
+
+  // ── Forum ─────────────────────────────────────────────────────
+  const THREAD_COLS = `id, category_id, author_id, title, body, place_name, place_region, place_best_time, place_map_url, reply_count, last_post_at, is_pinned, is_locked, is_hidden, created_at, edited_at, ${AUTHOR}`;
+  let catCache = null;
+  async function categories() {
+    if (!catCache) catCache = must(await sb.from("forum_categories").select("id, name, description, position, kind, admin_only").order("position"));
+    return catCache;
+  }
+  async function threads({ category = null, page = 0 } = {}) {
+    let q = sb.from("forum_threads").select(THREAD_COLS);
+    if (category) q = q.eq("category_id", category).order("is_pinned", { ascending: false });
+    q = q.order("last_post_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+    const list = must(await q) || [];
+    return { threads: list, more: list.length === PAGE };
+  }
+  async function thread(id) { return must(await sb.from("forum_threads").select(THREAD_COLS).eq("id", id).maybeSingle()); }
+  async function replies(threadId) {
+    return must(await sb.from("forum_posts").select(`id, thread_id, author_id, body, is_hidden, created_at, edited_at, ${AUTHOR}`).eq("thread_id", threadId).order("created_at"));
+  }
+  async function createThread(fields) {
+    const keep = ["category_id", "title", "body", "place_name", "place_region", "place_best_time", "place_map_url"];
+    const row = Object.fromEntries(keep.filter(k => fields[k]).map(k => [k, fields[k]]));
+    return must(await sb.from("forum_threads").insert(row).select("id").single());
+  }
+  async function updateThread(id, fields) { must(await sb.from("forum_threads").update(fields).eq("id", id)); }
+  async function deleteThread(id) { must(await sb.from("forum_threads").delete().eq("id", id)); }
+  async function reply(threadId, body) { must(await sb.from("forum_posts").insert({ thread_id: threadId, body })); }
+  async function updateReply(id, body) { must(await sb.from("forum_posts").update({ body }).eq("id", id)); }
+  async function deleteReply(id) { must(await sb.from("forum_posts").delete().eq("id", id)); }
+
+  // ── Shared recipes ────────────────────────────────────────────
+  const RECIPE_COLS = `id, author_id, source_id, name, film_simulation, recipe, photos, is_hidden, created_at, updated_at, ${AUTHOR}`;
+  async function sharedRecipes({ authorId = null } = {}) {
+    let q = sb.from("shared_recipes").select(RECIPE_COLS).order("created_at", { ascending: false }).limit(300);
+    if (authorId) q = q.eq("author_id", authorId);
+    return must(await q) || [];
+  }
+  // Publish (or update) a local draft. Its device-only photos are uploaded first.
+  async function shareRecipe(draft) {
+    const existing = must(await sb.from("shared_recipes").select("id, photos").eq("author_id", session.user.id).eq("source_id", draft.id).maybeSingle());
+    const refs = [draft.image, ...(draft.photos || [])].filter(Boolean).slice(0, 8);
+    const paths = [], urls = [];
+    for (const ref of refs) {
+      if (PhotoStore.isLocal(ref)) {
+        const b = await PhotoStore.blob(ref);
+        if (!b) continue;
+        const p = await upload(b, "recipes");
+        paths.push(p); urls.push(mediaUrl(p));
+      } else if (/^https?:\/\//.test(ref)) urls.push(ref);
+    }
+    const { draft: _d, image: _i, photos: _p, ...rest } = draft;
+    const recipe = { ...rest, ...(urls[0] ? { image: urls[0] } : {}), ...(urls.length > 1 ? { photos: urls.slice(1) } : {}) };
+    const row = { name: String(draft.name).slice(0, 80), film_simulation: draft.filmSimulation || null, recipe, photos: paths };
+    if (existing) {
+      must(await sb.from("shared_recipes").update(row).eq("id", existing.id));
+      removeMedia((existing.photos || []).filter(p => !paths.includes(p)));
+      return existing.id;
+    }
+    return must(await sb.from("shared_recipes").insert({ ...row, source_id: draft.id }).select("id").single()).id;
+  }
+  async function unshareRecipe(row) {
+    must(await sb.from("shared_recipes").delete().eq("id", row.id));
+    removeMedia(row.photos);
+  }
+
+  // ── Sync (drafts, favourites, lenses) ─────────────────────────
+  async function pullData() {
+    return must(await sb.from("user_data").select("favourites, drafts, lenses, deleted, updated_at").eq("user_id", session.user.id).maybeSingle());
+  }
+  async function pushData({ favourites, drafts, lenses, deleted }) {
+    const row = { favourites, drafts, lenses, deleted };
+    const { data, error } = await sb.from("user_data").update(row).eq("user_id", session.user.id).select("user_id");
+    if (error) throw new Error(friendly(error));
+    if (!data || !data.length) must(await sb.from("user_data").insert({ user_id: session.user.id, ...row }));
+  }
+
+  // ── Reports and moderation ────────────────────────────────────
+  async function report(targetType, targetId, reason, details) {
+    must(await sb.from("reports").insert({ target_type: targetType, target_id: targetId, reason, details: details || null }));
+  }
+  async function reports() {
+    return must(await sb.from("reports").select("id, target_type, target_id, reason, details, created_at, resolved_at, resolution").order("created_at", { ascending: false }).limit(100));
+  }
+  async function moderate(type, id, action, note) { must(await sb.rpc("moderate", { p_type: type, p_id: id, p_action: action, p_note: note || null })); }
+
+  // ── Your data ─────────────────────────────────────────────────
+  async function exportData() {
+    const uid = session.user.id;
+    const q = (t, cols, col = "author_id") => sb.from(t).select(cols).eq(col, uid).then(must);
+    return {
+      exported_at: new Date().toISOString(),
+      account: { id: uid, email: session.user.email, created_at: session.user.created_at },
+      profile: me, consent: await myTerms(),
+      links: await q("profile_links", "label, url, position, created_at", "user_id"),
+      synced: await pullData(),
+      shared_recipes: await q("shared_recipes", "name, recipe, created_at, updated_at"),
+      feed_posts: await q("feed_posts", "caption, images, recipe_name, created_at"),
+      feed_comments: await q("feed_comments", "post_id, body, created_at"),
+      forum_threads: await q("forum_threads", "category_id, title, body, place_name, place_region, place_best_time, created_at"),
+      forum_replies: await q("forum_posts", "thread_id, body, created_at"),
+      likes: await q("feed_likes", "post_id, created_at", "user_id")
+    };
+  }
+  async function deleteAccount() {
+    // Remove uploaded files first (storage can't be cleared from SQL), then the account.
+    const folders = ["avatar", "banner", "feed", "recipes"];
+    for (const f of folders) {
+      const { data } = await sb.storage.from("media").list(`${session.user.id}/${f}`, { limit: 1000 });
+      if (data && data.length) await sb.storage.from("media").remove(data.map(o => `${session.user.id}/${f}/${o.name}`));
+    }
+    must(await sb.rpc("delete_my_account"));
+    await sb.auth.signOut();
+    session = null; me = null; emit();
+  }
+
+  const api = {
+    enabled, init, friendly, recovering: false, onSignedIn: null,
+    get session() { return session; }, get me() { return me; }, get userId() { return session ? session.user.id : null; },
+    get email() { return session ? session.user.email : ""; },
+    onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
+    refreshMe: async () => { await refreshMe(); emit(); },
+    signUp, usernameFree, signIn, signOut, sendReset, setPassword, setEmail, myTerms, acceptTerms,
+    mediaUrl, upload, removeMedia,
+    profileByUsername, updateProfile, links, addLink, updateLink, deleteLink,
+    feed, createPost, deletePost, like, comments, addComment, deleteComment,
+    categories, threads, thread, replies, createThread, updateThread, deleteThread, reply, updateReply, deleteReply,
+    sharedRecipes, shareRecipe, unshareRecipe,
+    pullData, pushData,
+    report, reports, moderate,
+    exportData, deleteAccount
+  };
+  return api;
+})();
