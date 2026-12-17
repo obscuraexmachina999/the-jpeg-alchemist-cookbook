@@ -1,4 +1,4 @@
-# Film Simulation Recipes
+# JPEG Alchemist CookBook
 
 A small website for sharing film simulation recipes (Fujifilm-style in-camera settings) so anyone can browse them, copy them and use them.
 
