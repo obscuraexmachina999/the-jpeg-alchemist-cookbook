@@ -86,10 +86,10 @@
     catch (e) { toast(e.message || "Something went wrong."); console.error(e); }
     finally { if (btn) btn.disabled = false; }
   }
-  // Thumbs up button for a comment, thread, reply or shared recipe.
-  const thumbLabel = n => `👍 <span>${n}</span>`;
+  // 📸 ("like") button for a comment, thread, reply or shared recipe. Stored in the thumbs table.
+  const thumbLabel = n => `📸 <span>${n}</span>`;
   const thumbBtn = (type, row) => `<button type="button" class="thumbs-up" data-cb-thumb="${type}:${esc(row.id)}" aria-pressed="${!!row.thumbed}"
-    aria-label="Thumbs up${row.thumbed ? " (given)" : ""}" ${C.session ? "" : `disabled title="Sign in to give a thumbs up"`}>${thumbLabel(row.thumbs_count || 0)}</button>`;
+    aria-label="Like" ${C.session ? "" : `disabled title="Sign in to give a 📸"`}>${thumbLabel(row.thumbs_count || 0)}</button>`;
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-cb-thumb]");
     if (!b || !C.session) return;
@@ -98,7 +98,7 @@
     act(b, async () => {
       await C.thumb(type, id, on);
       const n = Math.max(0, Number($("span", b).textContent) + (on ? 1 : -1));
-      b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", `Thumbs up${on ? " (given)" : ""}`);
+      b.setAttribute("aria-pressed", on); 
       b.innerHTML = thumbLabel(n);
       // keep shared recipes in step, so reopening the recipe shows the right count
       const r = type === "recipe" && CB.state.community.find(x => x.community.id === id);
@@ -700,7 +700,7 @@
       ${p.caption ? `<p class="caption">${rich(p.caption)}</p>` : ""}
       ${p.recipe_name ? `<p class="recipe-tag">Recipe: ${r ? `<button type="button" class="linkish" data-open="${esc(r.id)}">${esc(p.recipe_name)}</button>` : esc(p.recipe_name)}</p>` : ""}
       <footer class="post-actions">
-        <button type="button" class="btn btn-small like" data-cb-like aria-pressed="${!!p.liked}" aria-label="Thumbs up${p.liked ? " (given)" : ""}" ${C.session ? "" : `disabled title="Sign in to give a thumbs up"`}>👍 <span>${p.like_count}</span></button>
+        <button type="button" class="btn btn-small like" data-cb-like aria-pressed="${!!p.liked}" aria-label="Like" ${C.session ? "" : `disabled title="Sign in to give a 📸"`}>📸 <span>${p.like_count}</span></button>
         <button type="button" class="btn btn-small" data-cb-comments>💬 ${p.comment_count}</button>
         <span class="spacer"></span>
         ${isMine(p.author_id) ? `<button type="button" class="btn btn-small btn-quiet" data-cb-delpost>Delete</button>` : C.session ? `<button type="button" class="btn btn-small btn-quiet" data-cb-report="post:${esc(p.id)}">Report</button>` : ""}
@@ -744,7 +744,7 @@
       const on = !post.liked;
       await C.like(post.id, on);
       post.liked = on; post.like_count += on ? 1 : -1;
-      b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", `Thumbs up${on ? " (given)" : ""}`); b.innerHTML = `👍 <span>${post.like_count}</span>`;
+      b.setAttribute("aria-pressed", on);  b.innerHTML = `📸 <span>${post.like_count}</span>`;
     });
     else if ("cbComments" in b.dataset) { const box = $(".comments", art); if (!box.hidden) box.hidden = true; else openComments(art); }
     else if ("cbDelpost" in b.dataset) {
@@ -802,7 +802,7 @@
       const c = cats.find(x => x.id === t.category_id);
       return `<li class="${t.is_hidden ? "is-hidden" : ""}"><a href="#t/${esc(t.id)}">
         <span class="t-title">${t.is_pinned ? `<span class="pill">Pinned</span> ` : ""}${t.is_locked ? `<span class="pill">Locked</span> ` : ""}${t.is_hidden ? `<span class="pill warn">Hidden</span> ` : ""}${esc(t.title)}</span>
-        <span class="t-meta">${showCat && c ? `${esc(c.name)} · ` : ""}${t.place_name ? `📍 ${esc(t.place_name)}${t.place_region ? `, ${esc(t.place_region)}` : ""} · ` : ""}${esc(t.author ? "@" + t.author.username : "Deleted account")} · ${t.reply_count} repl${t.reply_count === 1 ? "y" : "ies"}${t.thumbs_count ? ` · 👍 ${t.thumbs_count}` : ""} · active ${ago(t.last_post_at)}</span>
+        <span class="t-meta">${showCat && c ? `${esc(c.name)} · ` : ""}${t.place_name ? `📍 ${esc(t.place_name)}${t.place_region ? `, ${esc(t.place_region)}` : ""} · ` : ""}${esc(t.author ? "@" + t.author.username : "Deleted account")} · ${t.reply_count} repl${t.reply_count === 1 ? "y" : "ies"}${t.thumbs_count ? ` · 📸 ${t.thumbs_count}` : ""} · active ${ago(t.last_post_at)}</span>
       </a></li>`;
     }).join("")}</ul>`;
   }
