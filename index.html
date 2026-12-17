@@ -20,7 +20,7 @@
         <button type="button" data-view="recipes" aria-current="page">Recipes</button>
         <button type="button" data-view="feed" aria-current="false" data-community hidden>Feed</button>
         <button type="button" data-view="forum" aria-current="false" data-community hidden>Forum</button>
-        <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
+        <button type="button" data-view="gear" aria-current="false">My gear <span class="badge" id="lensCount"></span></button>
         <button type="button" data-view="guide" aria-current="false">Guide</button>
         <button type="button" data-view="about" aria-current="false">About</button>
       </nav>
@@ -89,19 +89,34 @@
     </div>
    </div>
 
-   <div id="viewLenses" hidden>
+   <div id="viewGear" hidden>
     <section class="intro">
-      <h1>My lenses</h1>
-      <p>Add the lenses you own. They're saved in this browser and appear as one-tap picks under <b>Lenses Used</b> when you log a recipe.</p>
+      <h1>My gear</h1>
+      <p>Add the cameras and lenses you own. They're saved in this browser, and backed up to your account when you sign in. Your cameras are listed first when you pick a body or filter recipes, and your lenses become one-tap picks under <b>Lenses Used</b> when you log a recipe.</p>
     </section>
-    <form class="lens-form" id="lensForm">
-      <label>Lens<textarea id="lensInput" rows="1" placeholder="e.g. XF 23mm f/2 R WR" autocomplete="off"></textarea></label>
-      <label>Note (optional)<input id="lensNote" placeholder="e.g. everyday street lens" autocomplete="off"></label>
-      <button class="btn btn-primary" type="submit">Add lens</button>
-    </form>
-    <p class="lens-hint">Adding several? Paste them one per line, or separate them with semicolons.</p>
-    <div class="lens-head"><h2>Your kit</h2><button type="button" class="btn" id="copyLensesBtn" hidden>Copy list</button></div>
-    <ul class="lens-list" id="lensList"></ul>
+
+    <section class="gear-sec" aria-labelledby="bodiesTitle">
+      <div class="lens-head"><h2 id="bodiesTitle">Cameras</h2></div>
+      <form class="lens-form" id="bodyForm">
+        <label>Camera body<select id="bodyInput" required></select></label>
+        <label>Note (optional)<input id="bodyNote" placeholder="e.g. main body, set up for street" autocomplete="off"></label>
+        <button class="btn btn-primary" type="submit">Add camera</button>
+      </form>
+      <p class="lens-hint">The first camera in your list is the one new recipes start on.</p>
+      <ul class="lens-list" id="bodyList"></ul>
+    </section>
+
+    <section class="gear-sec" aria-labelledby="lensesTitle">
+      <div class="lens-head"><h2 id="lensesTitle">Lenses</h2></div>
+      <form class="lens-form" id="lensForm">
+        <label>Lens<textarea id="lensInput" rows="1" placeholder="e.g. XF 23mm f/2 R WR" autocomplete="off"></textarea></label>
+        <label>Note (optional)<input id="lensNote" placeholder="e.g. everyday street lens" autocomplete="off"></label>
+        <button class="btn btn-primary" type="submit">Add lens</button>
+      </form>
+      <p class="lens-hint">Adding several? Paste them one per line, or separate them with semicolons.</p>
+      <ul class="lens-list" id="lensList"></ul>
+    </section>
+    <p><button type="button" class="btn" id="copyLensesBtn" hidden>Copy my gear list</button></p>
    </div>
    <div id="viewFeed" hidden></div>
    <div id="viewForum" hidden></div>
