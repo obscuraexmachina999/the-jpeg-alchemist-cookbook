@@ -11,7 +11,7 @@ window.Community = (() => {
   const cfg = window.CB_CONFIG || {};
   const enabled = !!(cfg.demo || (cfg.supabaseUrl && cfg.supabaseAnonKey));
   const PROFILE_COLS = "id, username, display_name, bio, camera, location, avatar_path, banner_path, theme, is_admin, is_banned, created_at";
-  const AUTHOR = "author:profiles(id, username, display_name, avatar_path, is_admin)";
+  const AUTHOR = "author:profiles!author_id(id, username, display_name, avatar_path, is_admin)";
   const PAGE = 20;
 
   let sb = null;            // Supabase client
