@@ -62,7 +62,7 @@
   const LIMITED_KEYS = ["grain", "grainEffect", "grainSize", "colorChromeEffect", "colorChromeFxBlue", "clarity"];
   const lacks = (r, key) => LIMITED_SENSORS.has(r.sensor) && LIMITED_KEYS.includes(key);
 
-  // Film simulation -> its X-T1 profile in the Guide
+  // Film simulation -> its profile in the Guide
   const SIM_GUIDE = { "Classic Chrome": "g-classic-chrome", "Monochrome": "g-monochrome", "Monochrome +G": "g-monochrome-green",
     "Monochrome +R": "g-monochrome-red", "Monochrome +Ye": "g-monochrome-yellow", "Pro Neg Hi": "g-pro-neg-hi",
     "Pro Neg Std": "g-pro-neg-std", "Provia": "g-provia", "Sepia": "g-sepia", "Velvia": "g-velvia" };
@@ -128,13 +128,19 @@
   const LS_FAVS = "fsr:favourites";
   const LS_DRAFTS = "fsr:drafts";
   const LS_LENSES = "fsr:lenses";
+  const LS_DELETED = "fsr:deleted";   // ids of deleted drafts, so sync doesn't bring them back
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+  const save = (k, v) => {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    if (window.CookBook && CookBook.onLocalChange) CookBook.onLocalChange(k);
+  };
 
   const state = {
     favs: new Set(load(LS_FAVS, [])),
     drafts: load(LS_DRAFTS, []),
     lenses: load(LS_LENSES, []),
+    deleted: load(LS_DELETED, []),
+    community: [],      // recipes shared by members (filled in by community-ui.js)
     collection: "",
     guideId: "g-intro",
     editPhotos: [],
@@ -150,7 +156,8 @@
     if (!b) return r;
     return { ...r, sensor: r.sensor || b.sensor, processor: r.processor || b.processor || undefined };
   }
-  const all = () => [...state.drafts.map(d => withBody({ ...d, draft: true })), ...published.map(withBody)];
+  const all = () => [...state.drafts.map(d => withBody({ ...d, draft: true })), ...published.map(withBody),
+    ...state.community.map(withBody)];
   const byId = id => all().find(r => r.id === id);
 
   // ── Helpers ─────────────────────────────────────────────────
@@ -202,6 +209,13 @@
     if (pics.length < 2) return "";
     return `<div class="gallery" role="group" aria-label="Photos">${pics.map((u, i) =>
       `<button type="button" class="thumb" data-photo="${i}" aria-pressed="${i === 0}" aria-label="Show photo ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>`;
+  }
+
+  // Recipes written on bodies without Grain / Color Chrome / Clarity: tell newer-body owners how to match.
+  function compatNote(r) {
+    if (r.base || !LIMITED_SENSORS.has(r.sensor)) return "";
+    const body = (r.cameras || [])[0];
+    return `<p class="compat-note">Written on ${body ? `an ${esc(body)}` : `an ${esc(r.sensor)} camera`}. On newer X Series bodies, set Grain, Color Chrome, Color Chrome FX Blue and Clarity to Off or 0 to match, or add them to taste.</p>`;
   }
 
   function bodyLine(r) {
@@ -279,8 +293,9 @@
     }).join("");
     renderCollInfo();
     const drafted = recipes.filter(isDrafted).length, ideas = recipes.filter(isIdea).length;
-    $("#stats").textContent = [`${recipes.length - drafted - ideas} tested`, drafted && `${drafted} drafted, needs testing`,
-      ideas && `${ideas} ideas with settings to come`, `${colls.length} collections`].filter(Boolean).join(" · ");
+    const members = recipes.filter(r => r.community).length, mine = recipes.filter(r => r.draft).length;
+    $("#stats").textContent = [`${recipes.length - drafted - ideas - members - mine} tested`, drafted && `${drafted} drafted, needs testing`,
+      ideas && `${ideas} ideas with settings to come`, members && `${members} shared by members`, `${colls.length} collections`].filter(Boolean).join(" · ");
   }
 
   function filtered() {
@@ -317,11 +332,15 @@
   }
 
   function renderCollInfo() {
-    const c = COLLECTIONS.find(x => x.name === state.collection);
+    const c = [...COLLECTIONS, COMMUNITY_COLLECTION].find(x => x.name === state.collection);
     const el = $("#collInfo");
     el.hidden = !c;
     if (c) el.innerHTML = `<h2>${esc(c.title)}</h2><p>${esc(c.about)}</p>${c.tip ? `<p class="coll-tip">${esc(c.tip)}</p>` : ""}`;
   }
+
+  const COMMUNITY_COLLECTION = { name: "Community", title: "Shared by members",
+    about: "Recipes published by CookBook members. Tap a name to see the member's profile, photos and other recipes.",
+    tip: "Made something you love? Open one of your drafts and choose Share publicly." };
 
   // ── Film simulation guide ───────────────────────────────────
   function renderGuide() {
@@ -390,20 +409,25 @@
     saveLenses(); renderLenses();
   }
 
-  function showView(view) {
-    $("#viewRecipes").hidden = view !== "recipes";
-    $("#viewLenses").hidden = view !== "lenses";
-    $("#viewGuide").hidden = view !== "guide";
-    $("#viewAbout").hidden = view !== "about";
-    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
+  const VIEWS = ["recipes", "feed", "forum", "lenses", "guide", "about", "account", "profile", "legal"];
+  // Which view a URL hash belongs to ("" = a recipe or nothing).
+  const hashView = h => /^#g-/.test(h) ? "guide" : h === "#about" ? "about" : h === "#feed" ? "feed"
+    : /^#(forum|t\/)/.test(h) ? "forum" : h === "#account" ? "account" : /^#u\//.test(h) ? "profile" : /^#legal/.test(h) ? "legal" : "";
+  const VIEW_HASH = { about: "#about", feed: "#feed", forum: "#forum", account: "#account" };
+  function showView(view, { fromTab = false } = {}) {
+    VIEWS.forEach(v => { const el = $(`#view${v[0].toUpperCase()}${v.slice(1)}`); if (el) el.hidden = v !== view; });
+    const tab = view === "profile" || view === "legal" ? "" : view;
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === tab ? "page" : "false"));
+    const hv = hashView(location.hash);
+    if (hv && hv !== view) history.replaceState(null, "", location.pathname + location.search);
+    if (VIEW_HASH[view] && (fromTab || !hv)) history.replaceState(null, "", VIEW_HASH[view]);
     if (view === "lenses") renderLenses();
     if (view === "guide") renderGuidePage();
-    if ((view !== "guide" && location.hash.startsWith("#g-")) || (view !== "about" && location.hash === "#about")) history.replaceState(null, "", location.pathname + location.search);
-    if (view === "about" && location.hash !== "#about") history.replaceState(null, "", "#about");
+    if (window.CookBook && CookBook.onView) CookBook.onView(view);
     window.scrollTo({ top: 0 });
   }
 
-  // ── Guide (from the cookbook) ───────────────────────────────
+  // ── Guide ───────────────────────────────
   // Highlight the current guide search inside already-escaped text.
   function hl(text) {
     const e = esc(text), q = state.guideQuery;
@@ -517,7 +541,7 @@
       return g ? `<button type="button" class="term" data-guide="${g}" title="What is ${esc(label)}?">${esc(label)}</button>` : esc(label);
     };
     const row = (label, v, k) => isSet(v) ? `<div><dt>${term(label, k)}</dt><dd>${esc(v)}</dd></div>`
-      : `<div><dt>${term(label, k)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam)}` : "—"}</dd></div>`;
+      : `<div><dt>${term(label, k)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam).replace(/-/g, "\u2011")}` : "—"}</dd></div>`;
     const rows = TEMPLATE.map(([k, label]) => row(label, settingValue(r, k), k)).join("")
       + EXTRAS.map(([k, label]) => isSet(settingValue(r, k)) ? row(label, settingValue(r, k), k) : "").join("");
     const section = (title, body) => body ? `<div class="detail-section"><h3>${title}</h3>${body}</div>` : "";
@@ -530,7 +554,8 @@
     const guideId = r.guide || SIM_GUIDE[r.filmSimulation];
     const character = [["Color", r.palette], ["Contrast", r.contrast], ["Character", r.character]].filter(([, v]) => (v || []).length);
     const profile = r.profile ? Object.entries(r.profile) : [];
-    const credit = r.origin === "adapted" && r.credit
+    const credit = r.community ? `Shared by <a href="#u/${esc(r.community.username)}">${esc(r.community.name)}</a>`
+      : r.origin === "adapted" && r.credit
       ? `Recipe by ${r.creditUrl ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener">${esc(r.credit)}</a>` : esc(r.credit)}`
       : r.author ? `By ${esc(r.author)}` : "";
 
@@ -546,9 +571,10 @@
         ${r.tagline ? `<p class="tagline">${esc(r.tagline)}</p>` : ""}
         ${r.base ? `<p class="base-note">This is a <b>base recipe</b>: ${esc(simLabel(r.filmSimulation))} straight out of the camera, with every tone adjustment at 0 and white balance on Auto. The other recipes are built on top of it.</p>` : ""}
         ${!r.base && baseFor(r.filmSimulation) ? `<p class="built-on">Built on <button type="button" class="linkish" data-open="${baseFor(r.filmSimulation).id}">${esc(baseFor(r.filmSimulation).name)}</button></p>` : ""}
-        ${isIdea(r) ? `<p class="idea-note">This recipe is an idea from the cookbook: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
-        ${isDrafted(r) ? `<p class="drafted-note"><b>Drafted starting point.</b> The cookbook describes this look but gives no settings, so these were drafted from its description and the ${esc(simLabel(r.filmSimulation))} base. They haven't been tested on a camera yet: shoot a few frames, then tap <b>Test and adjust</b> to save your version.${r.draftWhy ? `<span class="why">${esc(r.draftWhy)}</span>` : ""}</p>` : ""}
+        ${isIdea(r) ? `<p class="idea-note">This recipe is an idea: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
+        ${isDrafted(r) ? `<p class="drafted-note"><b>Drafted starting point.</b> These settings were worked out from the look described below and the ${esc(simLabel(r.filmSimulation))} base. They haven't been tested on a camera yet: shoot a few frames, then tap <b>Test and adjust</b> to save your version.${r.draftWhy ? `<span class="why">${esc(r.draftWhy)}</span>` : ""}</p>` : ""}
         <dl class="settings">${rows}</dl>
+        ${compatNote(r)}
         <p class="body-note">${esc(BODY_NOTE)}${bodyLine(r) ? `: <b>${esc(bodyLine(r))}</b>` : "."}</p>
         ${section("Lenses Used", (r.lenses || []).length ? chips(r.lenses) + para(r.lensNote) : "")}
         ${section("Adjustments", para(r.adjustments))}
@@ -566,12 +592,13 @@
         ${section("How to shoot it", listBlock(r.howto))}
         ${section("Ratings", (r.ratings || []).length ? starTable(r.ratings) : "")}
         ${(r.story || []).length ? `<details class="story"><summary>The story behind it</summary>${renderBlocks(r.story)}</details>` : ""}
-        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">${r.base ? "Read the full profile" : `About ${esc(simLabel(r.filmSimulation))} on the X-T1`} in the Guide →</button></p>` : ""}
+        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">${r.base ? "Read the full profile" : `About ${esc(simLabel(r.filmSimulation))}`} in the Guide →</button></p>` : ""}
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
         ${r.draft ? "" : `<button type="button" class="btn" data-share="${esc(r.id)}">Copy link</button>`}
         <span class="spacer"></span>
+        ${window.CookBook && CookBook.detailActions ? CookBook.detailActions(r) : ""}
         ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">${isIdea(r) ? "Write the settings" : isDrafted(r) ? "Test and adjust" : "Use as starting point"}</button>`}
       </div>`;
     const dlg = $("#detail");
@@ -598,7 +625,7 @@
       if (b) SETTING_KEYS.forEach(k => { if (r[k] === undefined && b[k] !== undefined) r[k] = b[k]; });
     }
     if (asCopy) { delete r.concept; delete r.drafted; delete r.draftWhy; delete r.base; delete r.guide; if (recipe.base) r.name = `${simLabel(recipe.filmSimulation)}: my recipe`; }
-    // cookbook-only fields aren't in the form: carry them into the draft
+    // fields the form doesn't edit: carry them into the draft
     const CARRY = ["collection", "tagline", "palette", "contrast", "character", "goodFor", "lighting", "strengths", "avoid",
       "avoidNote", "lensNote", "compare", "howto", "ratings", "story", "profile"];
     state.carry = Object.fromEntries(CARRY.filter(k => r[k] !== undefined).map(k => [k, r[k]]));
@@ -743,7 +770,7 @@
   function saveDraft() {
     const form = $("#editorForm");
     if (!form.reportValidity()) return false;
-    const r = { ...state.carry, ...readEditor() };
+    const r = { ...state.carry, ...readEditor(), updatedAt: Date.now() };
     r.id = state.editingId || uniqueId(r.name);
     const i = state.drafts.findIndex(d => d.id === r.id);
     if (i >= 0) state.drafts[i] = r; else state.drafts.unshift(r);
@@ -914,6 +941,8 @@
       return;
     }
     state.drafts = state.drafts.filter(d => d.id !== state.editingId);
+    state.deleted = [...state.deleted.filter(t => t.id !== state.editingId && Date.now() - t.at < 90 * 864e5), { id: state.editingId, at: Date.now() }];
+    save(LS_DELETED, state.deleted);
     save(LS_DRAFTS, state.drafts);
     pruneDraftPhotos();
     $("#editor").close();
@@ -921,7 +950,7 @@
     toast("Draft deleted");
   });
 
-  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view, { fromTab: true })));
   document.addEventListener("click", e => {
     const g = e.target.closest("[data-guide]");
     if (g) { openGuide(g.dataset.guide); return; }
@@ -990,11 +1019,29 @@
 
   function openFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
+    if (/access_token=|error=/.test(id)) return;   // sign-in callback, handled by the community module
+    if (window.CookBook && CookBook.route && CookBook.route(location.hash)) return;
     if (id === "about") { showView("about"); return scrollTo(0, 0); }
     if (id.startsWith("g-") && guideArticle(id)) return openGuide(id);
     if (id && byId(id)) openDetail(id, { push: false });
   }
   window.addEventListener("hashchange", openFromHash);
+
+  // ── API for community-ui.js ─────────────────────────────────
+  window.CookBook = Object.assign(window.CookBook || {}, {
+    state, all, byId, esc, toast, copy, showView, openDetail, closeDetail, buildFilters, render,
+    simLabel, photosOf, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
+    // Replace local data (after a sync merge) without triggering another sync.
+    setLocal({ favs, drafts, lenses, deleted }) {
+      const quiet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
+      if (favs) { state.favs = new Set(favs); quiet(LS_FAVS, favs); }
+      if (drafts) { state.drafts = drafts; quiet(LS_DRAFTS, drafts); }
+      if (lenses) { state.lenses = lenses; quiet(LS_LENSES, lenses); $("#lensCount").textContent = lenses.length || ""; }
+      if (deleted) { state.deleted = deleted; quiet(LS_DELETED, deleted); }
+      buildFilters(); render();
+    },
+    setCommunity(list) { state.community = list; buildFilters(); render(); }
+  });
 
   // ── Start ───────────────────────────────────────────────────
   buildFilters();

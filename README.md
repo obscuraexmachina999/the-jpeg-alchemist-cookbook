@@ -6,12 +6,14 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 
 ## What's in it
 
-The recipes and guide come from *The Big FujiFilmSim Cookbook* (Fujifilm X-T1 edition):
+A starter library for Fujifilm X Series cameras, ready to grow. More recipes, including tested in-camera recipes of your own, drop straight into `recipes.js` (see *Adding your recipes*).
 
-- **10 base recipes**: each built-in X-T1 film simulation straight out of the camera (every tone adjustment at 0, white balance Auto), with the cookbook's notes on its look, best light, strengths and exposure starting points. Every other recipe links to the base it's built on
-- **15 ready-to-shoot recipes** with full settings: 9 Kodak-inspired (Ektachrome 100SW, Kodachrome 64 and II, Kodacolor, ColorPlus, Gold 200, Platinum, Portra 160 and 400) and 6 Fujifilm-inspired (Astia Portrait, Classic Chrome Documentary, Fujichrome Slide, Pro Film, Provia Negative, Yosemite Velvia). Each has its look, mood, best light, strengths and limits, an exposure guide, lens pairings, how to shoot it and ratings
-- **49 drafted recipes** across the Cine, Monochrome, Seasonal and Night collections. The cookbook describes each look and its base film simulation but gives no settings, so starting settings were drafted for the X-T1 from those descriptions. They're marked **Drafted** until they've been tested on a camera; "Test and adjust" saves your own version as a draft
-- **A Guide**, searchable, with a back link to the recipe you came from. Every setting name on a recipe page links to its glossary entry. It covers getting started, how the X-T1 JPEG engine works, a profile of each film simulation on the X-T1, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
+- **10 base recipes**: each built-in film simulation straight out of the camera (every tone adjustment at 0, white balance Auto), with notes on its look, best light, strengths and exposure starting points. Every other recipe links to the base it's built on
+- **15 ready-to-shoot recipes** with full settings: 9 Kodak-inspired (Ektachrome 100SW, Kodachrome 64 and II, Kodacolor, ColorPlus, Gold 200, Platinum, Portra 160 and 400) and 6 Fujifilm-inspired (Astia Portrait, Classic Chrome Documentary, Fujichrome Slide, Pro Film, Provia Negative, Yosemite Velvia). Each has its look, mood, best light, strengths and limits, an exposure guide, how to shoot it and ratings
+- **49 drafted recipes** across the Cine, Monochrome, Seasonal and Night collections. Starting settings were worked out from each described look and its base film simulation. They're marked **Drafted** until they've been tested on a camera; "Test and adjust" saves your own version as a draft
+- **A Guide**, searchable, with a back link to the recipe you came from. Every setting name on a recipe page links to its glossary entry. It covers getting started, which settings and film simulations each X Series generation has, how the JPEG engine works, lenses, a profile of each film simulation, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
+
+Every recipe records the body it was written on. Recipes written on older bodies (X-Trans I/II, such as the X-T1) show a note telling owners of newer bodies how to match them.
 
 ## What it does
 
@@ -60,7 +62,7 @@ Acros and Monochrome can take a colour filter: write `"Acros +Ye"`, `"Acros +R"`
 
 ## Adding your recipes
 
-All recipes are in **`recipes.js`**, in cookbook order. Drafted recipes carry `"concept": true` and `"drafted": true`. Once you've tested one and you're happy with its settings, update them and delete those two lines (and `draftWhy`) so it shows as tested. A recipe with `"concept": true` and no `drafted` shows as an idea with settings to come.
+All recipes are in **`recipes.js`**, in featured order. Drafted recipes carry `"concept": true` and `"drafted": true`. Once you've tested one and you're happy with its settings, update them and delete those two lines (and `draftWhy`) so it shows as tested. A recipe with `"concept": true` and no `drafted` shows as an idea with settings to come.
 
 The easiest way:
 1. Open the site and click **+ New recipe**
@@ -115,4 +117,4 @@ Both fonts contain only the letters A–Z (and a–z). Digits and punctuation, a
 Bobby L. Banks Jr. · 170 Second St · PO Box 873 · Morton, WA 97356 · leakwiremedia@hotmail.com
 Support: https://ko-fi.com/ghostsinthemachine1301/goal?g=42
 
-Recipes and guide material adapted from *The Big FujiFilmSim Cookbook*. Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This project is independent and not affiliated with or endorsed by Fujifilm.
+Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This project is independent and not affiliated with or endorsed by Fujifilm.

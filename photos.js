@@ -125,5 +125,5 @@ window.PhotoStore = (() => {
     return (await fetch(ref)).blob();
   }
 
-  return { add, loadAll, prune, src, isLocal, blob };
+  return { add, loadAll, prune, src, isLocal, blob, compress };
 })();

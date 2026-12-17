@@ -2,7 +2,8 @@
  * ─────────────────────────────────────────────────────────────
  *  THE RECIPES
  * ─────────────────────────────────────────────────────────────
- *  Imported from "The Big FujiFilmSim Cookbook" (Fujifilm X-T1).
+ *  The starter library. Recipes record the camera body they were written on
+ *  (in `cameras`), so the app can flag settings other bodies don't have.
  *  Add one object per recipe. Only `name` and `filmSimulation`
  *  are required; leave out anything you don't use.
  *  All values should be based on camera body (put it in `cameras`,
@@ -54,7 +55,7 @@ window.COLLECTIONS = [
   {
     "name": "Base",
     "title": "Base recipes",
-    "about": "The X-T1's built-in film simulations, straight out of the camera: every tone adjustment at 0 and white balance on Auto. Each one is the starting point the other recipes build on, with notes on how it looks and where it shines.",
+    "about": "Fujifilm's built-in film simulations, straight out of the camera: every tone adjustment at 0 and white balance on Auto. Each one is the starting point the other recipes build on, with notes on how it looks and where it shines.",
     "tip": "Learn a base simulation before tweaking it. Shoot it for a week in different light, then change one setting at a time."
   },
   {
@@ -66,20 +67,20 @@ window.COLLECTIONS = [
   {
     "name": "Monochrome",
     "title": "Monochrome Recipes",
-    "about": "A collection of black and white recipes inspired by classic photographic films, darkroom printing, documentary photography, and fine art monochrome. Each recipe emphasizes a unique tonal character while making full use of the Fujifilm X-T1's JPEG engine.",
+    "about": "A collection of black and white recipes inspired by classic photographic films, darkroom printing, documentary photography, and fine art monochrome. Each recipe emphasizes a unique tonal character while making full use of Fujifilm's JPEG engine.",
     "tip": "Black-and-white photography succeeds through light, shape, texture, and timing rather than color. These recipes are starting points for different visual philosophies, from classic documentary work to dramatic noir. As your cookbook grows, each recipe can be expanded into its own detailed fact sheet with settings, sample images, and shooting techniques."
   },
   {
     "name": "Seasonal",
     "title": "Seasonal Recipes",
-    "about": "Every season has its own palette, quality of light, and emotional atmosphere. This collection contains recipes designed to complement nature rather than fight it, allowing the X-T1's color science to adapt beautifully throughout the year.",
-    "tip": "The best film recipe is often the one that complements the season's natural light. Spring favors softness, summer welcomes clean color, autumn thrives on warmth, and winter rewards restrained contrast. Rotating recipes with the calendar is one of the easiest ways to keep your Fujifilm X-T1 feeling fresh all year long."
+    "about": "Every season has its own palette, quality of light, and emotional atmosphere. This collection contains recipes designed to complement nature rather than fight it, allowing Fujifilm's color science to adapt beautifully throughout the year.",
+    "tip": "The best film recipe is often the one that complements the season's natural light. Spring favors softness, summer welcomes clean color, autumn thrives on warmth, and winter rewards restrained contrast. Rotating recipes with the calendar is one of the easiest ways to keep your Fujifilm camera feeling fresh all year long."
   },
   {
     "name": "Night",
     "title": "Night Recipes",
     "about": "Night transforms familiar places into entirely different worlds. These recipes are designed to embrace artificial light, deep shadows, reflections, and the atmosphere that only appears after sunset.",
-    "tip": "The Fujifilm X-T1 remains a capable night camera when used within its strengths. Rather than chasing maximum ISO, embrace available light, expose carefully, and let the atmosphere define the image. Night photography is less about seeing everything and more about revealing just enough."
+    "tip": "Your Fujifilm camera remains a capable night camera when used within its strengths. Rather than chasing maximum ISO, embrace available light, expose carefully, and let the atmosphere define the image. Night photography is less about seeing everything and more about revealing just enough."
   }
 ];
 
@@ -91,7 +92,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Classic Chrome",
-    "tagline": "The defining documentary Film Simulation of the Fujifilm X-T1.",
+    "tagline": "The defining documentary Film Simulation of Fujifilm X Series cameras.",
     "guide": "g-classic-chrome",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -138,7 +139,7 @@ window.RECIPES = [
       "Pleasing skin tones",
       "Handles cloudy weather extremely well",
       "Requires very little editing",
-      "One of the most versatile simulations on the X-T1"
+      "One of the most versatile simulations on X Series cameras"
     ],
     "avoid": [
       "Bright flowers",
@@ -167,7 +168,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nGeneral daylight: 0\nOvercast: +1/3 EV\nStreet: -1/3 EV\nMoody weather: -2/3 EV",
-    "notes": "Classic Chrome is the backbone of the X-T1 recipe ecosystem. Learning how it behaves under different lighting conditions will make it easier to understand and use dozens of custom JPEG recipes.",
+    "notes": "Classic Chrome is the backbone of the Fujifilm recipe ecosystem. Learning how it behaves under different lighting conditions will make it easier to understand and use dozens of custom JPEG recipes.",
     "origin": "adapted"
   },
   {
@@ -177,7 +178,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Monochrome",
-    "tagline": "The X-T1's neutral black-and-white Film Simulation, designed to emphasize light, shadow, texture, and composition.",
+    "tagline": "Fujifilm's neutral black-and-white Film Simulation, designed to emphasize light, shadow, texture, and composition.",
     "guide": "g-monochrome",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -316,7 +317,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nPortraits: +1/3 EV\nForest: +1/3 EV\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nHeavy Shade: +2/3 EV",
-    "notes": "When photographing forests, parks, or outdoor portraits on the X-T1, Monochrome + Green often provides the most natural-looking grayscale rendition by preserving detail in foliage while gently smoothing skin tones.",
+    "notes": "When photographing forests, parks, or outdoor portraits on X Series cameras, Monochrome + Green often provides the most natural-looking grayscale rendition by preserving detail in foliage while gently smoothing skin tones.",
     "origin": "adapted"
   },
   {
@@ -326,7 +327,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Monochrome +R",
-    "tagline": "The highest-contrast monochrome option available on the Fujifilm X-T1, producing dramatic skies and bold tonal separation.",
+    "tagline": "The highest-contrast monochrome option available on Fujifilm X Series cameras, producing dramatic skies and bold tonal separation.",
     "guide": "g-monochrome-red",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -394,7 +395,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nLandscapes: -1/3 EV\nHigh Contrast: -2/3 EV\nStorm Clouds: -1/3 EV",
-    "notes": "If you're photographing dramatic clouds, city skylines, or mountain landscapes with the X-T1, Monochrome + Red is usually the strongest monochrome choice. Its ability to darken blue skies and emphasize contrast creates images with exceptional visual impact straight out of the camera.",
+    "notes": "If you're photographing dramatic clouds, city skylines, or mountain landscapes with your camera, Monochrome + Red is usually the strongest monochrome choice. Its ability to darken blue skies and emphasize contrast creates images with exceptional visual impact straight out of the camera.",
     "origin": "adapted"
   },
   {
@@ -465,7 +466,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nGeneral Outdoor: 0\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nLandscapes: 0\nDocumentary: 0",
-    "notes": "Monochrome + Yellow is the closest thing to an all-purpose black-and-white simulation on the X-T1. It delivers a traditional monochrome look with just enough additional contrast to give skies, architecture, and everyday scenes a little more depth without becoming overly dramatic.",
+    "notes": "Monochrome + Yellow is the closest thing to an all-purpose black-and-white simulation on X Series cameras. It delivers a traditional monochrome look with just enough additional contrast to give skies, architecture, and everyday scenes a little more depth without becoming overly dramatic.",
     "origin": "adapted"
   },
   {
@@ -564,7 +565,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Pro Neg Std",
-    "tagline": "The softest and most neutral color Film Simulation on the Fujifilm X-T1, designed to produce natural skin tones and gentle tonal transitions.",
+    "tagline": "The softest and most neutral color Film Simulation on Fujifilm X Series cameras, designed to produce natural skin tones and gentle tonal transitions.",
     "guide": "g-pro-neg-std",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -639,7 +640,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nPortraits: +1/3 EV\nStudio: 0\nOvercast: +1/3 EV\nBright Sun: -1/3 EV\nIndoor: +1/3 EV",
-    "notes": "Choose Pro Neg Std whenever natural-looking people are your priority. It produces some of the most flattering skin tones available on the X-T1, making it the preferred Film Simulation for portraits, weddings, and everyday photographs where realism matters more than vivid color.",
+    "notes": "Choose Pro Neg Std whenever natural-looking people are your priority. It produces some of the most flattering skin tones available on X Series cameras, making it the preferred Film Simulation for portraits, weddings, and everyday photographs where realism matters more than vivid color.",
     "origin": "adapted"
   },
   {
@@ -649,7 +650,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Provia",
-    "tagline": "The default Film Simulation of the Fujifilm X-T1, delivering balanced color, natural contrast, and dependable results across nearly every photographic genre.",
+    "tagline": "The default Film Simulation of Fujifilm X Series cameras, delivering balanced color, natural contrast, and dependable results across nearly every photographic genre.",
     "guide": "g-provia",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -716,7 +717,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nGeneral Use: 0\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nSnow: +2/3 EV\nHigh Contrast: -2/3 EV",
-    "notes": "If you can only choose one Film Simulation for an entire day of shooting, Provia is the safest and most versatile option on the X-T1. Its balanced color and dependable tonal rendering make it equally comfortable photographing people, places, and everyday moments with little need for post-processing.",
+    "notes": "If you can only choose one Film Simulation for an entire day of shooting, Provia is the safest and most versatile option on X Series cameras. Its balanced color and dependable tonal rendering make it equally comfortable photographing people, places, and everyday moments with little need for post-processing.",
     "origin": "adapted"
   },
   {
@@ -796,7 +797,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nGeneral Use: 0\nPortraits: +1/3 EV\nOvercast: +1/3 EV\nBright Sun: -1/3 EV\nHigh Contrast: -2/3 EV",
-    "notes": "Use Sepia when the mood matters more than realism. Its warm brown toning can instantly transform a modern photograph into one that feels like it belongs in a family archive or an old history book, making it one of the X-T1's most distinctive creative tools.",
+    "notes": "Use Sepia when the mood matters more than realism. Its warm brown toning can instantly transform a modern photograph into one that feels like it belongs in a family archive or an old history book, making it one of Fujifilm's most distinctive creative tools.",
     "origin": "adapted"
   },
   {
@@ -806,7 +807,7 @@ window.RECIPES = [
     "base": true,
     "cameras": ["X-T1"],
     "filmSimulation": "Velvia",
-    "tagline": "The most vivid and saturated Film Simulation available on the Fujifilm X-T1.",
+    "tagline": "The most vivid and saturated Film Simulation available on Fujifilm X Series cameras.",
     "guide": "g-velvia",
     "whiteBalance": "Auto",
     "wbShiftRed": 0,
@@ -881,7 +882,7 @@ window.RECIPES = [
       ["JPEG Ready", 5]
     ],
     "adjustments": "Typical starting points:\nLandscape: 0\nBright Snow: +2/3 EV\nForest: +1/3 EV\nSunset: -1/3 EV\nHigh Contrast: -2/3 EV",
-    "notes": "When you want the X-T1 to produce its most vibrant and dramatic color, choose Velvia. It shines in landscapes, nature, and golden-hour photography, where its rich saturation and contrast can create images with remarkable visual impact.",
+    "notes": "When you want your camera to produce its most vibrant and dramatic color, choose Velvia. It shines in landscapes, nature, and golden-hour photography, where its rich saturation and contrast can create images with remarkable visual impact.",
     "origin": "adapted"
   },
   {
@@ -902,7 +903,6 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-1600)",
     "exposureCompensation": "-1/3 to -2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 18-55mm", "XF 35mm f/1.4", "Wide-angle landscape lenses"],
     "adjustments": "This recipe rewards slight underexposure.\nSunny day: -2/3 EV\nGeneral landscapes: -1/3 EV\nForest: 0 EV\nSnow: +2/3 EV\nProtecting highlights helps preserve the clean slide-film appearance.",
     "notes": "This recipe comes alive under bright natural light. Pair it with dramatic skies, sweeping landscapes, and clean mountain air, then expose slightly to the left to preserve highlights. The result is a JPEG that captures much of the vibrant, slide-film character that made Kodak Ektachrome 100SW a favorite among landscape photographers.",
     "tagline": "A vibrant slide-film recipe inspired by Kodak's highly saturated Ektachrome 100SW, known for its brilliant blues, punchy reds, and crisp contrast.",
@@ -956,7 +956,7 @@ window.RECIPES = [
         "More realistic foliage",
         "Slightly less aggressive saturation"
       ],
-      "outro": "The result is a photograph that closely resembles Kodak's famous saturated slide film while still retaining the unmistakable character of the X-T1 sensor."
+      "outro": "The result is a photograph that closely resembles Kodak's famous saturated slide film while keeping the unmistakable character of an X-Trans sensor."
     },
     "ratings": [
       ["Landscapes", 5],
@@ -1007,9 +1007,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "-1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 35mm f/1.4", "XF 23mm f/1.4", "XF 18-55mm"],
     "adjustments": "Kodachrome traditionally rewarded careful exposure.\nGeneral shooting: -1/3 EV\nBright sun: -2/3 EV\nOvercast: 0 EV\nGolden Hour: -1/3 EV\nSnow: +2/3 EV\nSlight underexposure helps maintain the rich contrast associated with Kodachrome.",
-    "notes": "Kodachrome 64 isn't about vibrant colors. It's about honest colors. On the X-T1, this recipe shines when photographing ordinary life with intention, producing images that feel like they could have been pulled from the pages of a magazine published decades ago.",
+    "notes": "Kodachrome 64 isn't about vibrant colors. It's about honest colors. In camera, this recipe shines when photographing ordinary life with intention, producing images that feel like they could have been pulled from the pages of a magazine published decades ago.",
     "tagline": "A timeless recipe inspired by Kodak's legendary Kodachrome 64 slide film, celebrated for rich yet restrained color, crisp detail, and a documentary aesthetic that defined generations of photography.",
     "bestFor": "Street photography, Documentary projects, Travel, Everyday life",
     "tags": ["documentary", "nostalgic", "historic", "authentic", "cinematic"],
@@ -1136,9 +1135,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-1600)",
     "exposureCompensation": "-1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 23mm f/1.4", "XF 35mm f/1.4", "XF 18-55mm"],
     "adjustments": "For the classic Kodachrome II look:\nGeneral Outdoor: -1/3 EV\nBright Sun: -2/3 EV\nOvercast: 0 EV\nGolden Hour: -1/3 EV\nSnow: +2/3 EV\nSlight underexposure helps preserve highlight detail and enhances the film's characteristic richness.",
-    "notes": "Kodachrome II is best thought of as the warmer, gentler predecessor to Kodachrome 64. On the X-T1, it excels in scenes filled with history, texture, and quiet moments, creating JPEGs that feel like rediscovered slides from a family projector carousel.",
+    "notes": "Kodachrome II is best thought of as the warmer, gentler predecessor to Kodachrome 64. In camera, it excels in scenes filled with history, texture, and quiet moments, creating JPEGs that feel like rediscovered slides from a family projector carousel.",
     "tagline": "A recipe inspired by the legendary Kodachrome II, recreating the warm, richly detailed look that defined color photography throughout the late 1960s and early 1970s.",
     "bestFor": "Historic architecture, Classic automobiles, Street photography, Documentary work",
     "tags": ["nostalgic", "historic", "warm", "documentary", "timeless"],
@@ -1265,9 +1263,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 35mm f/1.4", "XF 18-55mm", "XF 23mm f/1.4"],
     "adjustments": "Kodacolor responds well to slight overexposure.\nEveryday Photography: +1/3 EV\nPortraits: +2/3 EV\nBright Sun: 0 EV\nOvercast: +1/3 EV\nIndoor Window Light: +2/3 EV\nSlight overexposure enhances the soft highlights and warm tonal character associated with color negative film.",
-    "notes": "Kodacolor is less about creating dramatic images and more about preserving moments. On the X-T1, this recipe excels at producing warm, natural photographs that feel like they belong in a family photo album, complete with the gentle colors and soft contrast that made classic Kodak prints so memorable.",
+    "notes": "Kodacolor is less about creating dramatic images and more about preserving moments. In camera, this recipe excels at producing warm, natural photographs that feel like they belong in a family photo album, complete with the gentle colors and soft contrast that made classic Kodak prints so memorable.",
     "tagline": "A recipe inspired by Kodak's classic Kodacolor negative film, producing warm, natural colors with soft contrast and the unmistakable look of family photographs from the 1960s through the 1980s.",
     "bestFor": "Family photography, Portraits, Children, Travel",
     "tags": ["familiar", "warm", "nostalgic", "relaxed", "everyday"],
@@ -1384,9 +1381,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 23mm f/1.4", "XF 35mm f/1.4", "XF 18-55mm"],
     "adjustments": "Like the original film, this recipe responds well to slight overexposure.\nEveryday Photography: +1/3 EV\nPortraits: +2/3 EV\nBright Sun: 0 EV\nOvercast: +1/3 EV\nIndoor Window Light: +2/3 EV\nAllowing a little extra light helps create the soft highlights and warm color palette associated with ColorPlus.",
-    "notes": "Kodak ColorPlus 200 is about preserving ordinary moments with warmth and authenticity. On the X-T1, this recipe delivers the comforting look of consumer film: soft contrast, inviting colors, and photographs that feel like they came straight from a freshly opened envelope of 4×6 prints.",
+    "notes": "Kodak ColorPlus 200 is about preserving ordinary moments with warmth and authenticity. In camera, this recipe delivers the comforting look of consumer film: soft contrast, inviting colors, and photographs that feel like they came straight from a freshly opened envelope of 4×6 prints.",
     "tagline": "A recipe inspired by Kodak ColorPlus 200, producing warm colors, soft contrast, and the nostalgic character of affordable consumer film.",
     "bestFor": "Street photography, Travel, Family gatherings, Portraits",
     "tags": ["casual", "warm", "relaxed", "nostalgic", "everyday"],
@@ -1503,9 +1499,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 to +2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 23mm f/1.4", "XF 35mm f/1.4", "XF 18-55mm"],
     "adjustments": "Kodak Gold responds best to slight overexposure.\nGeneral Outdoor: +1/3 EV\nPortraits: +2/3 EV\nBright Sun: 0 EV\nOvercast: +1/3 EV\nBacklit Subjects: +2/3 EV\nA little extra exposure helps create the glowing highlights and creamy tonal transitions that make Kodak Gold instantly recognizable.",
-    "notes": "Kodak Gold 200 shines in sunshine. Pair this recipe with warm daylight, slight overexposure, and candid moments to recreate the unmistakable look of classic 1990s family photographs straight from your X-T1.",
+    "notes": "Kodak Gold 200 shines in sunshine. Pair this recipe with warm daylight, slight overexposure, and candid moments to recreate the unmistakable look of classic 1990s family photographs straight from your camera.",
     "tagline": "A recipe inspired by Kodak Gold 200, capturing the warm colors, sunny highlights, and unmistakable nostalgia of one of Kodak's most beloved consumer films.",
     "bestFor": "Family photography, Children, Parks, Beaches",
     "tags": ["cheerful", "warm", "nostalgic", "relaxed", "sunny"],
@@ -1633,9 +1628,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 23mm f/1.4", "XF 35mm f/1.4", "XF 18-55mm"],
     "adjustments": "A slight overexposure helps reproduce the smooth highlight rendering typical of consumer color negative film.\nGeneral Outdoor: +1/3 EV\nPortraits: +2/3 EV\nBright Sun: 0 EV\nOvercast: +1/3 EV\nWindow Light: +1/3 EV",
-    "notes": "[!note] Historical note: Kodak Platinum was marketed differently across regions and retailers, and its exact emulsion varied over time. This recipe captures the widely recognized look associated with Kodak Platinum: clean color, moderate warmth, and smooth, consumer-friendly rendering on the Fujifilm X-T1.",
+    "notes": "[!note] Historical note: Kodak Platinum was marketed differently across regions and retailers, and its exact emulsion varied over time. This recipe captures the widely recognized look associated with Kodak Platinum: clean color, moderate warmth, and smooth, consumer-friendly rendering on Fujifilm X Series cameras.",
     "tagline": "A recipe inspired by Kodak Platinum 200, delivering clean color, gentle warmth, and the polished look of late-era consumer color negative film.",
     "bestFor": "Family photography, Portraits, Street photography, Travel",
     "tags": ["clean", "familiar", "natural", "relaxed", "everyday"],
@@ -1748,9 +1742,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-1600)",
     "exposureCompensation": "+2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 35mm f/1.4", "XF 56mm f/1.2", "XF 18-55mm"],
     "adjustments": "Like the original film, this recipe rewards slight overexposure.\nPortraits: +2/3 EV\nWeddings: +2/3 EV\nWindow Light: +2/3 EV\nOvercast: +1/3 EV\nBright Sun: +1/3 EV\nAllowing a little more light creates the creamy highlight roll-off and luminous skin tones that characterize Portra 160.",
-    "notes": "Kodak Portra 160 rewards patience and beautiful light. On the X-T1, this recipe produces soft, luminous JPEGs with refined color and exceptionally natural skin tones, making it one of the closest digital approximations of professional portrait film available without post-processing.",
+    "notes": "Kodak Portra 160 rewards patience and beautiful light. In camera, this recipe produces soft, luminous JPEGs with refined color and exceptionally natural skin tones, making it one of the closest digital approximations of professional portrait film available without post-processing.",
     "tagline": "A recipe inspired by Kodak Portra 160, delivering clean skin tones, soft contrast, and the refined color palette that has made it a favorite among portrait and wedding photographers.",
     "bestFor": "Portraits, Weddings, Couples, Family photography",
     "tags": ["elegant", "refined", "soft", "professional", "timeless"],
@@ -1880,9 +1873,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 to +2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 35mm f/1.4", "XF 56mm f/1.2", "XF 18-55mm"],
     "adjustments": "Like the original film, this recipe benefits from slight overexposure.\nPortraits: +2/3 EV\nGeneral outdoor photography: +1/3 EV\nBright midday sun: 0 EV\nBacklit portraits: +2/3 EV\nSnow: +1 EV\nSlight overexposure enhances the creamy highlights and soft tonal transitions that define the Portra look.",
-    "notes": "For the most authentic Portra 400 look on the X-T1, expose slightly brighter than the meter suggests and let the warm tones and gentle contrast do the work. This recipe excels at preserving natural skin tones and quiet moments, producing images that feel relaxed, timeless, and effortlessly photographic.",
+    "notes": "For the most authentic Portra 400 look on X Series cameras, expose slightly brighter than the meter suggests and let the warm tones and gentle contrast do the work. This recipe excels at preserving natural skin tones and quiet moments, producing images that feel relaxed, timeless, and effortlessly photographic.",
     "tagline": "A soft, warm, and forgiving recipe inspired by Kodak's legendary Portra 400 color negative film, prized for natural skin tones, broad dynamic range, and subtle color reproduction.",
     "bestFor": "Portraits, Weddings, Family photography, Lifestyle photography",
     "tags": ["warm", "relaxed", "organic", "elegant", "timeless"],
@@ -1995,10 +1987,9 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200–3200)",
     "exposureCompensation": "+1/3 to +2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 35mm f/1.4", "XF 56mm f/1.2", "XF 18-55mm"],
     "adjustments": "Slight overexposure enhances the creamy highlights and flattering skin tones associated with Astia.\nPortraits: +2/3 EV\nGolden Hour: +1/3 EV\nWindow Light: +2/3 EV\nOvercast: +1/3 EV\nBright Sun: 0 EV",
-    "notes": "Astia Portrait is one of the most forgiving portrait recipes for the X-T1. Pair it with soft daylight and expose just a touch brighter than the meter suggests to produce smooth skin tones, gentle contrast, and portraits that feel polished straight out of the camera.",
-    "tagline": "A portrait recipe built around Astia's naturally soft color palette, producing smooth skin tones, gentle contrast, and elegant JPEGs directly from the X-T1.",
+    "notes": "Astia Portrait is one of the most forgiving portrait recipes for X Series cameras. Pair it with soft daylight and expose just a touch brighter than the meter suggests to produce smooth skin tones, gentle contrast, and portraits that feel polished straight out of the camera.",
+    "tagline": "A portrait recipe built around Astia's naturally soft color palette, producing smooth skin tones, gentle contrast, and elegant JPEGs directly from your camera.",
     "bestFor": "Portraits, Couples, Children, Weddings",
     "tags": ["elegant", "gentle", "romantic", "natural", "timeless"],
     "palette": [
@@ -2115,7 +2106,6 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200–3200)",
     "exposureCompensation": "-1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 23mm f/1.4", "XF 35mm f/1.4", "XF 18-55mm"],
     "adjustments": "Slight underexposure helps preserve highlights and reinforces the subtle contrast characteristic of documentary photography.\nGeneral Shooting: -1/3 EV\nBright Sun: -2/3 EV\nOvercast: 0 EV\nGolden Hour: -1/3 EV\nHigh Contrast: -2/3 EV",
     "notes": "This recipe is at its best when you stop looking for \"perfect\" photographs and start looking for meaningful ones. Keep the camera ready, trust the natural light, and let Classic Chrome Documentary quietly record the world as it is.",
     "tagline": "A documentary-inspired recipe built around Classic Chrome, producing restrained colors, strong storytelling, and the timeless character associated with classic photojournalism.",
@@ -2173,7 +2163,6 @@ window.RECIPES = [
       "Fashion requiring vivid colors"
     ],
     "avoidNote": "This recipe intentionally avoids dramatic color in favor of realism.",
-    "lensNote": "These focal lengths encourage working close to the subject while maintaining a natural perspective.",
     "compare": {
       "intro": "Compared to the default Classic Chrome, this recipe produces:",
       "points": [
@@ -2236,9 +2225,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200–1600)",
     "exposureCompensation": "-1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 18-55mm", "XF 10-24mm", "XF 35mm f/1.4"],
     "adjustments": "Like most slide films, this recipe rewards careful exposure and works best when highlights are protected.\nGeneral Landscape: -1/3 EV\nBright Sun: -2/3 EV\nForest: 0 EV\nGolden Hour: -1/3 EV\nSnow: +2/3 EV\nTransparency films have very little tolerance for blown highlights, so exposing slightly below the meter helps preserve detail.",
-    "notes": "Fujichrome Slide rewards patience and good light. Slightly underexpose, wait for rich natural color, and let the X-T1's renowned color science recreate the vivid, high-contrast character that made Fujifilm slide films famous around the world.",
+    "notes": "Fujichrome Slide rewards patience and good light. Slightly underexpose, wait for rich natural color, and let Fujifilm's renowned color science recreate the vivid, high-contrast character that made Fujifilm slide films famous around the world.",
     "tagline": "A recipe inspired by classic Fujichrome transparency film, producing vivid color, crisp contrast, and the unmistakable brilliance that made Fujifilm slide film legendary.",
     "bestFor": "Landscapes, Mountains, Lakes, Waterfalls",
     "tags": ["vibrant", "adventurous", "clean", "dramatic", "classic"],
@@ -2370,9 +2358,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "0 to +1/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 18-55mm", "XF 35mm f/1.4", "XF 23mm f/1.4"],
     "adjustments": "Maintaining a balanced exposure preserves highlight detail while keeping colors clean and accurate.\nGeneral Photography: 0 EV\nPortraits: +1/3 EV\nBright Sun: -1/3 EV\nOvercast: +1/3 EV\nIndoor Natural Light: +1/3 EV",
-    "notes": "If you could carry only one JPEG recipe on the Fujifilm X-T1, Pro Film is a strong choice. It delivers natural color, dependable exposure, and a polished look that adapts gracefully to nearly any subject or lighting condition.",
+    "notes": "If you could carry only one JPEG recipe on Fujifilm X Series cameras, Pro Film is a strong choice. It delivers natural color, dependable exposure, and a polished look that adapts gracefully to nearly any subject or lighting condition.",
     "tagline": "A clean, neutral recipe inspired by professional color negative film. Designed to produce natural color, excellent tonal balance, and dependable JPEGs across nearly every shooting situation.",
     "bestFor": "Portraits, Corporate photography, Travel, Documentary work",
     "tags": ["professional", "honest", "refined", "versatile", "timeless"],
@@ -2491,9 +2478,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-3200)",
     "exposureCompensation": "+1/3 to +2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 18-55mm", "XF 35mm f/1.4", "XF 23mm f/1.4"],
     "adjustments": "A slight overexposure helps recreate the smooth highlight roll-off commonly associated with professional color negative film.\nGeneral Photography: +1/3 EV\nPortraits: +2/3 EV\nBright Sun: 0 EV\nOvercast: +1/3 EV\nIndoor Window Light: +2/3 EV",
-    "notes": "Provia Negative is an excellent \"default\" recipe for the X-T1. It softens Provia's slide-film character into a forgiving, color-negative aesthetic that performs beautifully across portraits, travel, and everyday photography without demanding perfect light.",
+    "notes": "Provia Negative is an excellent \"default\" recipe for X Series cameras. It softens Provia's slide-film character into a forgiving, color-negative aesthetic that performs beautifully across portraits, travel, and everyday photography without demanding perfect light.",
     "tagline": "A recipe that transforms Provia's clean transparency heritage into a softer, color-negative inspired look with gentle contrast, natural color, and exceptional versatility.",
     "bestFor": "Everyday photography, Family moments, Portraits, Travel",
     "tags": ["calm", "organic", "professional", "modern", "timeless"],
@@ -2602,9 +2588,8 @@ window.RECIPES = [
     "noiseReduction": -2,
     "iso": "Auto (200-800)",
     "exposureCompensation": "-1/3 to -2/3 EV",
-    "lenses": ["TTArtisan 27mm f/2.8", "XF 10-24mm", "XF 18-55mm", "XF 55-200mm"],
     "adjustments": "Protecting highlights is essential for preserving detail in bright rock faces, clouds, and reflective water.\nGeneral Landscape: -1/3 EV\nBright Granite: -2/3 EV\nWaterfalls: -1/3 EV\nSnow: +2/3 EV\nForest Interiors: 0 EV",
-    "notes": "Yosemite Velvia is built for scenes where nature takes center stage. Slightly underexpose, seek clean directional light, and let the X-T1's legendary color science transform granite, sky, and forest into the vivid palette that made Velvia the benchmark for landscape photography.",
+    "notes": "Yosemite Velvia is built for scenes where nature takes center stage. Slightly underexpose, seek clean directional light, and let Fujifilm's legendary color science transform granite, sky, and forest into the vivid palette that made Velvia the benchmark for landscape photography.",
     "tagline": "A landscape recipe inspired by the iconic images of Yosemite National Park. Rich greens, brilliant blue skies, crisp granite, and dramatic contrast combine to create photographs worthy of America's most famous wilderness.",
     "bestFor": "National parks, Mountains, Granite cliffs, Waterfalls",
     "tags": ["grand", "dramatic", "adventurous", "bold", "timeless"],
@@ -2695,7 +2680,7 @@ window.RECIPES = [
       },
       {
         "t": "p",
-        "x": "This recipe embraces that tradition while remaining practical for everyday shooting on the Fujifilm X-T1. It favors rich but believable colors, excellent shadow depth, and clean highlight detail, making it ideal for mountain landscapes and dramatic natural scenery."
+        "x": "This recipe embraces that tradition while remaining practical for everyday shooting on Fujifilm X Series cameras. It favors rich but believable colors, excellent shadow depth, and clean highlight detail, making it ideal for mountain landscapes and dramatic natural scenery."
       }
     ]
   },
