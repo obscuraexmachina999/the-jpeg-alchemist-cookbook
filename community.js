@@ -164,13 +164,32 @@ window.Community = (() => {
     else must(await sb.from("feed_likes").delete().eq("post_id", postId).eq("user_id", session.user.id));
   }
   async function comments(postId) {
-    return must(await sb.from("feed_comments").select(`id, post_id, author_id, body, is_hidden, created_at, ${AUTHOR}`).eq("post_id", postId).order("created_at"));
+    return markThumbs("comment", must(await sb.from("feed_comments").select(`id, post_id, author_id, body, is_hidden, thumbs_count, created_at, ${AUTHOR}`).eq("post_id", postId).order("created_at")));
+  }
+
+  // ── Thumbs up (comments, threads, replies, shared recipes) ────
+  // Sets row.thumbed on the rows the signed-in user has given a thumbs up.
+  async function markThumbs(type, rows) {
+    rows = rows || [];
+    rows.forEach(r => { r.thumbed = false; r.thumbs_count = r.thumbs_count || 0; });
+    if (!session || !rows.length) return rows;
+    const ids = rows.map(r => r.id), mine = new Set();
+    for (let i = 0; i < ids.length; i += 150) {
+      const got = must(await sb.from("thumbs").select("target_id").eq("user_id", session.user.id).eq("target_type", type).in("target_id", ids.slice(i, i + 150))) || [];
+      got.forEach(g => mine.add(g.target_id));
+    }
+    rows.forEach(r => { r.thumbed = mine.has(r.id); });
+    return rows;
+  }
+  async function thumb(type, id, on) {
+    if (on) must(await sb.from("thumbs").insert({ target_type: type, target_id: id }));
+    else must(await sb.from("thumbs").delete().eq("target_type", type).eq("target_id", id).eq("user_id", session.user.id));
   }
   async function addComment(postId, body) { must(await sb.from("feed_comments").insert({ post_id: postId, body })); }
   async function deleteComment(id) { must(await sb.from("feed_comments").delete().eq("id", id)); }
 
   // ── Forum ─────────────────────────────────────────────────────
-  const THREAD_COLS = `id, category_id, author_id, title, body, place_name, place_region, place_best_time, place_map_url, reply_count, last_post_at, is_pinned, is_locked, is_hidden, created_at, edited_at, ${AUTHOR}`;
+  const THREAD_COLS = `id, category_id, author_id, title, body, place_name, place_region, place_best_time, place_map_url, reply_count, thumbs_count, last_post_at, is_pinned, is_locked, is_hidden, created_at, edited_at, ${AUTHOR}`;
   let catCache = null;
   async function categories() {
     if (!catCache) catCache = must(await sb.from("forum_categories").select("id, name, description, position, kind, admin_only").order("position"));
@@ -183,9 +202,12 @@ window.Community = (() => {
     const list = must(await q) || [];
     return { threads: list, more: list.length === PAGE };
   }
-  async function thread(id) { return must(await sb.from("forum_threads").select(THREAD_COLS).eq("id", id).maybeSingle()); }
+  async function thread(id) {
+    const t = must(await sb.from("forum_threads").select(THREAD_COLS).eq("id", id).maybeSingle());
+    return t ? (await markThumbs("thread", [t]))[0] : t;
+  }
   async function replies(threadId) {
-    return must(await sb.from("forum_posts").select(`id, thread_id, author_id, body, is_hidden, created_at, edited_at, ${AUTHOR}`).eq("thread_id", threadId).order("created_at"));
+    return markThumbs("reply", must(await sb.from("forum_posts").select(`id, thread_id, author_id, body, is_hidden, thumbs_count, created_at, edited_at, ${AUTHOR}`).eq("thread_id", threadId).order("created_at")));
   }
   async function createThread(fields) {
     const keep = ["category_id", "title", "body", "place_name", "place_region", "place_best_time", "place_map_url"];
@@ -199,11 +221,11 @@ window.Community = (() => {
   async function deleteReply(id) { must(await sb.from("forum_posts").delete().eq("id", id)); }
 
   // ── Shared recipes ────────────────────────────────────────────
-  const RECIPE_COLS = `id, author_id, source_id, name, film_simulation, recipe, photos, is_hidden, created_at, updated_at, ${AUTHOR}`;
+  const RECIPE_COLS = `id, author_id, source_id, name, film_simulation, recipe, photos, is_hidden, thumbs_count, created_at, updated_at, ${AUTHOR}`;
   async function sharedRecipes({ authorId = null } = {}) {
     let q = sb.from("shared_recipes").select(RECIPE_COLS).order("created_at", { ascending: false }).limit(300);
     if (authorId) q = q.eq("author_id", authorId);
-    return must(await q) || [];
+    return markThumbs("recipe", must(await q));
   }
   // Publish (or update) a local draft. Its device-only photos are uploaded first.
   async function shareRecipe(draft) {
@@ -268,7 +290,8 @@ window.Community = (() => {
       feed_comments: await q("feed_comments", "post_id, body, created_at"),
       forum_threads: await q("forum_threads", "category_id, title, body, place_name, place_region, place_best_time, created_at"),
       forum_replies: await q("forum_posts", "thread_id, body, created_at"),
-      likes: await q("feed_likes", "post_id, created_at", "user_id")
+      likes: await q("feed_likes", "post_id, created_at", "user_id"),
+      thumbs_up: await q("thumbs", "target_type, target_id, created_at", "user_id")
     };
   }
   async function deleteAccount() {
@@ -292,7 +315,7 @@ window.Community = (() => {
     signUp, usernameFree, signIn, signOut, sendReset, setPassword, setEmail, myTerms, acceptTerms,
     mediaUrl, upload, removeMedia,
     profileByUsername, updateProfile, links, addLink, updateLink, deleteLink,
-    feed, createPost, deletePost, like, comments, addComment, deleteComment,
+    feed, createPost, deletePost, like, thumb, comments, addComment, deleteComment,
     categories, threads, thread, replies, createThread, updateThread, deleteThread, reply, updateReply, deleteReply,
     sharedRecipes, shareRecipe, unshareRecipe,
     pullData, pushData,

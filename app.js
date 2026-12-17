@@ -728,9 +728,16 @@
           <datalist id="dl-${f.key}">${f.options.map(o => `<option value="${esc(o)}">`).join("")}</datalist>`;
       } else if (f.type === "textarea") {
         input = `<textarea ${attrs}>${esc(v)}</textarea>`;
+      } else if (f.type === "number") {
+        // A dropdown of the camera's own steps, each with its sign, so negatives can be picked on any phone keyboard.
+        const step = f.step || 1, vals = [];
+        for (let n = f.min; n <= f.max + 1e-9; n += step) vals.push(Math.round(n * 10) / 10);
+        const cur = v === "" || v === null ? "" : String(Number(v));
+        const odd = cur !== "" && !vals.map(String).includes(cur) ? `<option value="${esc(cur)}" selected>${esc(signed(Number(cur)))}</option>` : "";
+        input = `<select ${attrs} class="num-select"><option value="">—</option>${odd}${vals.map(n =>
+          `<option value="${n}"${String(n) === cur ? " selected" : ""}>${signed(n)}</option>`).join("")}</select>`;
       } else {
-        const num = f.type === "number" ? ` min="${f.min}" max="${f.max}" step="${f.step || 1}" inputmode="decimal"` : "";
-        input = `<input type="${f.type || "text"}" ${attrs}${num} value="${esc(v)}">`;
+        input = `<input type="${f.type || "text"}" ${attrs} value="${esc(v)}">`;
       }
       return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
     }).join("");

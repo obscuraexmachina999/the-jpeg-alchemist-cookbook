@@ -99,12 +99,13 @@
         { id: uuid(), thread_id: th[1], author_id: sol, body: "Off for me. I like the cleaner look on the bigger sensor.", is_hidden: false, created_at: t(6), edited_at: null },
         { id: uuid(), thread_id: th[3], author_id: jun, body: "Menu → Image Quality Setting → Edit/Save Custom Setting → pick C1 to C7 → set each value from the recipe page. Then turn the Q menu or the dial to that slot. The Guide's Getting started page covers it too.", is_hidden: false, created_at: t(12), edited_at: null }
       ],
-      reports: []
+      reports: [], thumbs: []
     };
   }
   let db;
   try { db = JSON.parse(localStorage.getItem(DB_KEY)); } catch { db = null; }
   if (!db || !db.profiles) db = seed();
+  db.thumbs = db.thumbs || [];   // demo data saved before thumbs up existed
   let files = {};
   try { files = JSON.parse(localStorage.getItem(FILES_KEY)) || {}; } catch { files = {}; }
   let warned = false;
@@ -135,7 +136,7 @@
 
   // ── Table rules (a small copy of the security rules in schema.sql) ─
   const OWNER = { profiles: "id", profile_links: "user_id", user_data: "user_id", shared_recipes: "author_id", feed_posts: "author_id",
-    feed_likes: "user_id", feed_comments: "author_id", forum_threads: "author_id", forum_posts: "author_id", reports: "reporter_id" };
+    feed_likes: "user_id", thumbs: "user_id", feed_comments: "author_id", forum_threads: "author_id", forum_posts: "author_id", reports: "reporter_id" };
   const HIDEABLE = ["shared_recipes", "feed_posts", "feed_comments", "forum_threads", "forum_posts"];
   function visible(table, row) {
     if (table === "reports") return admin();
@@ -180,12 +181,23 @@
       const p = db.feed_posts.find(x => x.id === row.post_id); if (p) p.like_count++;
     }
     if (table === "feed_comments") { const p = db.feed_posts.find(x => x.id === row.post_id); if (p) p.comment_count++; }
+    if (table === "thumbs") {
+      const target = thumbTarget(row);
+      if (!target || target.is_hidden) return "new row violates row-level security policy";
+      if (db.thumbs.some(x => x.target_type === row.target_type && x.target_id === row.target_id && x.user_id === uid())) return "duplicate key value violates unique constraint";
+      target.thumbs_count = (target.thumbs_count || 0) + 1;
+    }
     if (table === "shared_recipes" && db.shared_recipes.some(r => r.author_id === uid() && r.source_id === row.source_id)) return "duplicate key value violates unique constraint";
     if (CHECKS[table] && !CHECKS[table](row)) return "new row violates check constraint";
     return null;
   }
   const canChange = (table, row) => row[OWNER[table]] === uid();
+  const THUMB_TABLES = { comment: "feed_comments", thread: "forum_threads", reply: "forum_posts", recipe: "shared_recipes" };
+  const thumbTarget = t => THUMB_TABLES[t.target_type] && db[THUMB_TABLES[t.target_type]].find(x => x.id === t.target_id);
   function afterDelete(table, row) {
+    if (table === "thumbs") { const t = thumbTarget(row); if (t) t.thumbs_count = Math.max(0, (t.thumbs_count || 0) - 1); }
+    const type = Object.keys(THUMB_TABLES).find(k => THUMB_TABLES[k] === table);
+    if (type) db.thumbs = db.thumbs.filter(x => !(x.target_type === type && x.target_id === row.id));
     if (table === "feed_likes") { const p = db.feed_posts.find(x => x.id === row.post_id); if (p) p.like_count = Math.max(0, p.like_count - 1); }
     if (table === "feed_comments") { const p = db.feed_posts.find(x => x.id === row.post_id); if (p) p.comment_count = Math.max(0, p.comment_count - 1); }
     if (table === "forum_posts") { const t = db.forum_threads.find(x => x.id === row.thread_id); if (t) t.reply_count = Math.max(0, t.reply_count - 1); }
@@ -272,7 +284,7 @@
       if (name === "delete_my_account") {
         if (!me) return err("Not signed in");
         const id = me.id;
-        ["profile_links", "user_data", "shared_recipes", "feed_posts", "feed_likes", "feed_comments"].forEach(t => {
+        ["thumbs", "profile_links", "user_data", "shared_recipes", "feed_posts", "feed_likes", "feed_comments"].forEach(t => {
           db[t].filter(r => r[OWNER[t]] === id).forEach(r => { db[t] = db[t].filter(x => x !== r); afterDelete(t, r); });
         });
         db.forum_threads.forEach(t => { if (t.author_id === id) t.author_id = null; });
