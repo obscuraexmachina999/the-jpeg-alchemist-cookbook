@@ -149,7 +149,7 @@ Both fonts contain only the letters A–Z (and a–z). Digits and punctuation, a
 
 © 2026 Bobby L. Banks Jr. All rights reserved. JPEG Alchemist CookBook, including its text, design, code and original recipes, is the work of Bobby L. Banks Jr. You're welcome to use the recipes on your own camera and to share photos made with them. Please don't copy, republish or sell the recipes, guide or app, in whole or in part, without written permission.
 
-Bobby L. Banks Jr. · 170 Second St · PO Box 873 · Morton, WA 97356 · leakwiremedia@hotmail.com
+Bobby L. Banks Jr. · 170 Second St · PO Box 873 · Morton, WA 98356 · leakwiremedia@hotmail.com
 Support: https://ko-fi.com/ghostsinthemachine1301/goal?g=42
 
 Fujifilm, X-Trans and the film simulation names are trademarks of FUJIFILM Corporation. This project is independent and not affiliated with or endorsed by Fujifilm.

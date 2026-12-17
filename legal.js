@@ -12,7 +12,7 @@
 window.LEGAL = (() => {
   const OWNER = "Bobby L. Banks Jr.";
   const EMAIL = "leakwiremedia@hotmail.com";
-  const ADDRESS = "170 Second St, PO Box 873, Morton, WA 97356, USA";
+  const ADDRESS = "170 Second St, PO Box 873, Morton, WA 98356, USA";
   const APP = "JPEG Alchemist CookBook";
   const contact = `${OWNER}, ${ADDRESS}. Email: ${EMAIL}`;
 
