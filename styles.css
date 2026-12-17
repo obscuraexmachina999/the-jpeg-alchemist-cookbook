@@ -1,3 +1,7 @@
+/* Hand-lettered display fonts, traced from two drawn alphabets (see README). */
+@font-face { font-family: "Alchemist Swirl"; src: url("fonts/AlchemistSwirl.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Alchemist Brush"; src: url("fonts/AlchemistBrush.woff2") format("woff2"); font-display: swap; }
+
 :root {
   --bg: #121110;
   --surface: #1c1a18;
@@ -9,6 +13,10 @@
   --accent-ink: #1a1206;
   --radius: 14px;
   --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Letters come from the drawings; digits and punctuation fall back to the UI font. */
+  --font-swirl: "Alchemist Swirl", var(--font-ui);
+  --font-brush: "Alchemist Brush", var(--font-ui);
   color-scheme: dark;
 }
 
@@ -18,7 +26,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.5 var(--font-ui);
 }
 a { color: var(--accent); }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
@@ -408,3 +416,23 @@ textarea { resize: vertical; min-height: 4.5rem; }
   .guide-nav { display: grid; position: static; max-height: none; }
   #guideNavList { display: none; }
 }
+
+/* ── Hand-lettered type ─────────────────────────────────────── */
+/* Swirl (capitals only): the big titles. */
+.brand span:last-child, .intro h1, .guide-article h1 {
+  font-family: var(--font-swirl); font-weight: normal; letter-spacing: .02em;
+}
+.brand span:last-child { font-size: 1.3rem; line-height: 1; }
+.intro h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); }
+.guide-article h1 { font-size: clamp(2rem, 4.5vw, 2.8rem); }
+/* Brush (upper and lower case): recipe names and section headings. */
+.card-title > span:first-child, .detail-content h2, .modal-head h2, .guide-head h2, .coll-info h2, .lens-head h2,
+.guide-article h2, .guide-article h3, .gn-title {
+  font-family: var(--font-brush); font-weight: normal; letter-spacing: .01em;
+}
+.card-title { font-size: 1.35rem; line-height: 1.15; }
+.detail-content h2 { font-size: 2.1rem; }
+.guide-head h2, .lens-head h2, .coll-info h2 { font-size: 1.45rem; }
+.card-title .pill, .detail-content h2 .pill { font-family: var(--font-ui); vertical-align: middle; }
+@media (max-width: 480px) { .brand span:last-child { font-size: 1.1rem; } .card-title { font-size: 1.25rem; } }
+@media (max-width: 440px) { .brand span:last-child { font-size: 1rem; } }

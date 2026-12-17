@@ -93,3 +93,12 @@ Open `index.html` in a browser. That's all; no server needed.
 3. After a minute the site is live at `https://<your-username>.github.io/<repository-name>/`
 
 Note: GitHub Pages on a free account needs the repository to be public.
+
+## Lettering
+
+The display type is two hand-drawn alphabets, traced into web fonts in `fonts/`:
+
+- **Alchemist Swirl** (`AlchemistSwirl.woff2`): outlined capitals with curls and star sparkles. Used for the app name and page titles. It has capitals only, so lowercase text shows in capitals too.
+- **Alchemist Brush** (`AlchemistBrush.woff2`): bold brush letters with square spirals, upper and lower case. Used for recipe names and section headings.
+
+Both fonts contain only the letters A–Z (and a–z). Digits and punctuation, as in "Portra 400", fall back to the regular UI font. Body text, settings and forms stay in the UI font so they're easy to read. To change where each font is used, see the "Hand-lettered type" block at the end of `styles.css`.
