@@ -12,6 +12,6 @@
 window.CB_CONFIG = {
   supabaseUrl: "",       // e.g. "https://abcdefghijkl.supabase.co"
   supabaseAnonKey: "",   // the long "anon public" key
-  siteUrl: "",           // optional: your site's address, e.g. "https://yourname.github.io/everything.nothing/"
+  siteUrl: "",           // optional: your site's address, e.g. "https://yourname.github.io/the-jpeg-alchemist-cookbook/"
   demo: false            // true = try the community features with a pretend, in-browser backend (nothing is saved online)
 };
