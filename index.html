@@ -18,6 +18,7 @@
       <nav class="tabs" aria-label="Sections">
         <button type="button" data-view="recipes" aria-current="page">Recipes</button>
         <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
+        <button type="button" data-view="guide" aria-current="false">Guide</button>
       </nav>
       <button class="btn btn-primary" id="newRecipeBtn" type="button" aria-label="New recipe">+ New<span class="long"> recipe</span></button>
     </div>
@@ -28,6 +29,7 @@
     <section class="intro">
       <h1>Recipes for your camera</h1>
       <p>Settings I've made or used over the years. Open one, copy it into a custom slot on your camera and go shoot.</p>
+      <p class="stats" id="stats"></p>
     </section>
 
     <section class="guide" aria-labelledby="guideTitle">
@@ -43,21 +45,32 @@
       <select id="filterSim" aria-label="Filter by film simulation"><option value="">All film simulations</option></select>
       <select id="filterBody" aria-label="Filter by camera body"><option value="">All camera bodies</option></select>
       <select id="filterSensor" aria-label="Filter by sensor"><option value="">All sensors</option></select>
-      <select id="filterOrigin" aria-label="Filter by origin">
-        <option value="">Originals &amp; adapted</option>
-        <option value="original">My originals</option>
-        <option value="adapted">Adapted from others</option>
+      <select id="filterStatus" aria-label="Filter by status">
+        <option value="">All recipes</option>
+        <option value="ready">Ready to shoot</option>
+        <option value="idea">Ideas, settings to come</option>
       </select>
       <select id="sort" aria-label="Sort">
+        <option value="book">Sort: cookbook order</option>
+        <option value="ready">Sort: ready to shoot first</option>
         <option value="name">Sort: A–Z</option>
         <option value="sim">Sort: film simulation</option>
         <option value="favs">Sort: favourites first</option>
       </select>
     </section>
 
-    <div class="tagbar" id="tagbar" aria-label="Tags"></div>
+    <div class="tagbar" id="tagbar" aria-label="Collections"></div>
+    <section class="coll-info" id="collInfo" hidden></section>
     <p class="count" id="count"></p>
     <section class="grid" id="grid" aria-live="polite"></section>
+   </div>
+
+   <div id="viewGuide" hidden>
+    <div class="guide-layout">
+      <nav class="guide-nav" id="guideNav" aria-label="Guide contents"></nav>
+      <select id="guideSelect" class="guide-select" aria-label="Guide contents"></select>
+      <article class="guide-article" id="guideArticle"></article>
+    </div>
    </div>
 
    <div id="viewLenses" hidden>
@@ -77,7 +90,7 @@
   </main>
 
   <footer class="site-footer wrap">
-    <p>Free to use. If you share photos made with these, a credit is appreciated but never required.</p>
+    <p>Free to use. Recipes and guide adapted from <i>The Big FujiFilmSim Cookbook</i>, a Fujifilm X-T1 JPEG recipe guide. If you share photos made with these, a credit is appreciated but never required.</p>
   </footer>
 
   <!-- Recipe detail -->
@@ -111,6 +124,7 @@
   <script src="photos.js"></script>
   <script src="filmbox.js"></script>
   <script src="recipes.js"></script>
+  <script src="guide.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

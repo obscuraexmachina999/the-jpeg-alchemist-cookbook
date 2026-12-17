@@ -56,6 +56,19 @@
     origin: ["original", "adapted"]
   };
   const BODY_NOTE = "All values should be based on camera body";
+
+  // Older sensors have no Grain Effect, Color Chrome or Clarity controls.
+  const LIMITED_SENSORS = new Set(["X-Trans I", "X-Trans II", "X-Trans II (2/3\")", "EXR-CMOS (2/3\")"]);
+  const LIMITED_KEYS = ["grain", "grainEffect", "grainSize", "colorChromeEffect", "colorChromeFxBlue", "clarity"];
+  const lacks = (r, key) => LIMITED_SENSORS.has(r.sensor) && LIMITED_KEYS.includes(key);
+
+  // Film simulation -> its X-T1 profile in the Guide
+  const SIM_GUIDE = { "Classic Chrome": "g-classic-chrome", "Monochrome": "g-monochrome", "Monochrome +G": "g-monochrome-green",
+    "Monochrome +R": "g-monochrome-red", "Monochrome +Ye": "g-monochrome-yellow", "Pro Neg Hi": "g-pro-neg-hi",
+    "Pro Neg Std": "g-pro-neg-std", "Provia": "g-provia", "Sepia": "g-sepia", "Velvia": "g-velvia" };
+  const GUIDE = window.GUIDE || [];
+  const COLLECTIONS = window.COLLECTIONS || [];
+  const isIdea = r => r.concept && !r.draft;
   const FIELDS = [
     { group: "Recipe" },
     { key: "name", label: "Recipe Name", req: true, ph: "e.g. Harbour Light" },
@@ -109,7 +122,8 @@
     favs: new Set(load(LS_FAVS, [])),
     drafts: load(LS_DRAFTS, []),
     lenses: load(LS_LENSES, []),
-    tags: new Set(),
+    collection: "",
+    guideId: "g-intro",
     editPhotos: [],
     editingId: null
   };
@@ -186,8 +200,9 @@
 
   // Plain text in the recipe-journal template.
   function recipeAsText(r) {
-    const val = k => { const v = settingValue(r, k); return isSet(v) ? v : ""; };
+    const val = k => { const v = settingValue(r, k); return isSet(v) ? v : lacks(r, k) ? `Not on ${(r.cameras || [])[0] || "this camera"}` : ""; };
     const lines = [`Recipe Name: ${r.name}`];
+    if (isIdea(r)) lines.push("(Idea: settings not written yet)");
     TEMPLATE.forEach(([k, label]) => lines.push(`${label}: ${val(k)}`));
     EXTRAS.forEach(([k, label]) => { if (val(k)) lines.push(`${label}: ${val(k)}`); });
     lines.push("", `Lenses Used: ${(r.lenses || []).join(", ")}`, `Adjustments: ${r.adjustments || ""}`,
@@ -242,25 +257,31 @@
     senEl.value = sensors.includes(keepSen) ? keepSen : "";
 
     renderGuide();
-    const tags = [...new Set(recipes.flatMap(r => r.tags || []))].sort((a, b) => a.localeCompare(b));
-    [...state.tags].forEach(t => { if (!tags.includes(t)) state.tags.delete(t); });
-    $("#tagbar").innerHTML = tags.map(t =>
-      `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">${esc(t)}</button>`
-    ).join("");
+    const colls = [...new Set(recipes.map(r => r.draft ? "My drafts" : r.collection).filter(Boolean))];
+    if (state.collection && !colls.includes(state.collection)) state.collection = "";
+    $("#tagbar").innerHTML = ["", ...colls].map(c => {
+      const n = c ? recipes.filter(r => (r.draft ? "My drafts" : r.collection) === c).length : recipes.length;
+      return `<button type="button" class="chip" data-coll="${esc(c)}" aria-pressed="${state.collection === c}">${esc(c || "All")} <span class="chip-n">${n}</span></button>`;
+    }).join("");
+    renderCollInfo();
+    const ready = recipes.filter(r => !isIdea(r)).length;
+    $("#stats").textContent = `${ready} ready to shoot · ${recipes.length - ready} ideas with settings to come · ${colls.length} collections`;
   }
 
   function filtered() {
     const q = $("#search").value.trim().toLowerCase();
-    const sim = $("#filterSim").value, sensor = $("#filterSensor").value, origin = $("#filterOrigin").value;
+    const sim = $("#filterSim").value, sensor = $("#filterSensor").value, status = $("#filterStatus").value;
     const list = all().filter(r => {
       if (sim && baseSim(r.filmSimulation) !== sim) return false;
       if (sensor && r.sensor !== sensor) return false;
       const body = $("#filterBody").value;
       if (body && !(r.cameras || []).some(c => c.toLowerCase() === body.toLowerCase())) return false;
-      if (origin && (r.origin || "original") !== origin) return false;
-      if (state.tags.size && ![...state.tags].every(t => (r.tags || []).includes(t))) return false;
+      if (status === "ready" && isIdea(r)) return false;
+      if (status === "idea" && !isIdea(r)) return false;
+      if (state.collection && (r.draft ? "My drafts" : r.collection) !== state.collection) return false;
       if (q) {
-        const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.processor, r.credit, r.bestFor, r.notes, r.adjustments,
+        const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.processor, r.credit, r.bestFor, r.notes, r.adjustments, r.tagline, r.collection,
+          ...(r.goodFor || []), ...(r.character || []), ...(r.palette || []),
           ...(r.tags || []), ...(r.cameras || []), ...(r.lenses || [])]
           .join(" ").toLowerCase();
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -269,12 +290,23 @@
     });
     const sort = $("#sort").value;
     const name = (a, b) => a.name.localeCompare(b.name);
+    const order = new Map(all().map((r, i) => [r.id, i]));
+    const book = (a, b) => order.get(a.id) - order.get(b.id);
     list.sort({
+      book,
+      ready: (a, b) => (isIdea(a) - isIdea(b)) || book(a, b),
       name,
       sim: (a, b) => a.filmSimulation.localeCompare(b.filmSimulation) || name(a, b),
       favs: (a, b) => (state.favs.has(b.id) - state.favs.has(a.id)) || name(a, b)
-    }[sort] || name);
+    }[sort] || book);
     return list;
+  }
+
+  function renderCollInfo() {
+    const c = COLLECTIONS.find(x => x.name === state.collection);
+    const el = $("#collInfo");
+    el.hidden = !c;
+    if (c) el.innerHTML = `<h2>${esc(c.title)}</h2><p>${esc(c.about)}</p>${c.tip ? `<p class="coll-tip">${esc(c.tip)}</p>` : ""}`;
   }
 
   // ── Film simulation guide ───────────────────────────────────
@@ -345,12 +377,53 @@
   }
 
   function showView(view) {
-    const lenses = view === "lenses";
-    $("#viewRecipes").hidden = lenses;
-    $("#viewLenses").hidden = !lenses;
+    $("#viewRecipes").hidden = view !== "recipes";
+    $("#viewLenses").hidden = view !== "lenses";
+    $("#viewGuide").hidden = view !== "guide";
     document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
-    if (lenses) renderLenses();
+    if (view === "lenses") renderLenses();
+    if (view === "guide") renderGuidePage();
+    if (view !== "guide" && location.hash.startsWith("#g-")) history.replaceState(null, "", location.pathname + location.search);
     window.scrollTo({ top: 0 });
+  }
+
+  // ── Guide (from the cookbook) ───────────────────────────────
+  function renderBlocks(blocks) {
+    return blocks.map(b => {
+      switch (b.t) {
+        case "h": return `<h4>${esc(b.x)}</h4>`;
+        case "p": return `<p>${esc(b.x)}</p>`;
+        case "quote": return `<blockquote>${esc(b.x)}</blockquote>`;
+        case "tip": return `<aside class="tip"><b>Tip</b>${esc(b.x)}</aside>`;
+        case "ul": return `<ul>${b.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+        case "table": return `<div class="scroll"><table><thead><tr>${b.rows[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+          <tbody>${b.rows.slice(1).map(r => `<tr>${r.map(c => `<td>${/^[★☆]+$/.test(c) ? `<span class="stars">${"★".repeat((c.match(/★/g) || []).length)}<span>${"★".repeat((c.match(/☆/g) || []).length)}</span></span>` : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        case "flow": return `<ol class="flow">${b.steps.map(([t, sub]) => `<li><b>${esc(t)}</b>${sub.length ? `<ul>${sub.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>`;
+        default: return "";
+      }
+    }).join("");
+  }
+  const guideArticle = id => GUIDE.flatMap(s => s.articles).find(a => a.id === id);
+
+  function renderGuidePage() {
+    const a = guideArticle(state.guideId) || GUIDE[0]?.articles[0];
+    if (!a) { $("#guideArticle").innerHTML = "<p>No guide loaded.</p>"; return; }
+    state.guideId = a.id;
+    $("#guideNav").innerHTML = GUIDE.map(s => `<div class="gn-sec"><h3>${esc(s.section)}</h3>${s.articles.map(x =>
+      `<button type="button" data-guide="${x.id}" aria-current="${x.id === a.id ? "page" : "false"}">${esc(x.title)}</button>`).join("")}</div>`).join("");
+    $("#guideSelect").innerHTML = GUIDE.map(s => `<optgroup label="${esc(s.section)}">${s.articles.map(x =>
+      `<option value="${x.id}"${x.id === a.id ? " selected" : ""}>${esc(x.title)}</option>`).join("")}</optgroup>`).join("");
+    const sim = Object.keys(SIM_GUIDE).find(k => SIM_GUIDE[k] === a.id);
+    const n = sim ? all().filter(r => r.filmSimulation === sim).length : 0;
+    $("#guideArticle").innerHTML = `<h1>${esc(a.title)}</h1>${a.lead ? `<p class="lead">${esc(a.lead)}</p>` : ""}${renderBlocks(a.blocks)}
+      ${sim ? `<p><button type="button" class="btn btn-primary" data-sim-recipes="${esc(sim)}">See ${n} recipe${n === 1 ? "" : "s"} using ${esc(simLabel(sim))}</button></p>` : ""}`;
+    history.replaceState(null, "", `#${a.id}`);
+  }
+
+  function openGuide(id) {
+    state.guideId = id;
+    if ($("#detail").open) $("#detail").close();
+    showView("guide");
   }
 
   // ── Rendering ───────────────────────────────────────────────
@@ -367,9 +440,9 @@
         <button type="button" class="icon-btn fav" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}"
           aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <div class="card-body">
-          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : r.origin === "adapted" ? '<span class="pill">Adapted</span>' : ""}</h2>
-          <p class="card-meta">${esc([simLabel(r.filmSimulation), (r.cameras || [])[0] || r.sensor].filter(Boolean).join(" · "))}</p>
-          ${r.bestFor ? `<p class="card-meta">${esc(r.bestFor)}</p>` : ""}
+          <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : ""}</h2>
+          <p class="card-meta">${esc([simLabel(r.filmSimulation), (r.cameras || [])[0] || r.sensor, r.collection].filter(Boolean).join(" · "))}</p>
+          ${r.tagline || r.bestFor ? `<p class="card-meta clamp">${esc(r.tagline || r.bestFor)}</p>` : ""}
           ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
         </div>
       </article>`).join("")
@@ -379,11 +452,21 @@
   function openDetail(id, { push = true } = {}) {
     const r = byId(id);
     if (!r) return;
-    const row = (label, v) => `<div><dt>${esc(label)}</dt><dd${isSet(v) ? "" : ' class="unset"'}>${isSet(v) ? esc(v) : "—"}</dd></div>`;
-    const rows = TEMPLATE.map(([k, label]) => row(label, settingValue(r, k))).join("")
+    const cam = (r.cameras || [])[0] || "this camera";
+    const row = (label, v, k) => isSet(v) ? `<div><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>`
+      : `<div><dt>${esc(label)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam)}` : "—"}</dd></div>`;
+    const rows = TEMPLATE.map(([k, label]) => row(label, settingValue(r, k), k)).join("")
       + EXTRAS.map(([k, label]) => isSet(settingValue(r, k)) ? row(label, settingValue(r, k)) : "").join("");
     const section = (title, body) => body ? `<div class="detail-section"><h3>${title}</h3>${body}</div>` : "";
     const para = t => t ? `<p class="prose">${esc(t)}</p>` : "";
+    const ul = (items, cls = "") => (items || []).length ? `<ul class="${cls}">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    const chips = items => (items || []).length ? `<div class="card-tags">${items.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>` : "";
+    const stars = n => `<span class="stars" aria-label="${n} out of 5">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>`;
+    const starTable = rowsIn => `<div class="star-grid">${rowsIn.map(([k, n]) => `<div><span>${esc(k)}</span>${stars(n)}</div>`).join("")}</div>`;
+    const listBlock = o => o ? `<p>${esc(o.intro)}</p>${ul(o.points)}${o.outro ? `<p>${esc(o.outro)}</p>` : ""}` : "";
+    const guideId = SIM_GUIDE[r.filmSimulation];
+    const character = [["Color", r.palette], ["Contrast", r.contrast], ["Character", r.character]].filter(([, v]) => (v || []).length);
+    const profile = r.profile ? Object.entries(r.profile) : [];
     const credit = r.origin === "adapted" && r.credit
       ? `Recipe by ${r.creditUrl ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener">${esc(r.credit)}</a>` : esc(r.credit)}`
       : r.author ? `By ${esc(r.author)}` : "";
@@ -395,21 +478,35 @@
       </div>
       ${gallery(r)}
       <div class="detail-content">
-        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : ""}</h2>
-        <p class="detail-sub">${[credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
+        <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : isIdea(r) ? '<span class="pill idea">Idea</span>' : ""}</h2>
+        <p class="detail-sub">${[r.collection ? `${esc(r.collection)} collection` : "", credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
+        ${r.tagline ? `<p class="tagline">${esc(r.tagline)}</p>` : ""}
+        ${isIdea(r) ? `<p class="idea-note">This recipe is an idea from the cookbook: its look is described below, but its settings haven't been written yet. Tap <b>Write the settings</b> to work them out on your camera and save them as a draft.</p>` : ""}
         <dl class="settings">${rows}</dl>
         <p class="body-note">${esc(BODY_NOTE)}${bodyLine(r) ? `: <b>${esc(bodyLine(r))}</b>` : "."}</p>
-        ${section("Lenses Used", (r.lenses || []).length ? `<div class="card-tags">${r.lenses.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>` : "")}
+        ${section("Lenses Used", (r.lenses || []).length ? chips(r.lenses) + para(r.lensNote) : "")}
         ${section("Adjustments", para(r.adjustments))}
         ${section("Field Notes", para(r.notes))}
-        ${section("Best for", para(r.bestFor))}
-        ${(r.tags || []).length ? `<div class="detail-section"><h3>Tags</h3><div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div></div>` : ""}
+        ${character.length || profile.length ? `<div class="detail-section"><h3>The look</h3>
+          ${profile.length ? `<p class="profile">${profile.map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join("")}</p>` : ""}
+          <div class="cols">${character.map(([k, v]) => `<div><h4>${esc(k)}</h4>${ul(v)}</div>`).join("")}</div></div>` : ""}
+        ${section("Mood", chips(r.tags))}
+        ${section("Best for", (r.goodFor || []).length ? chips(r.goodFor) : para(r.bestFor))}
+        ${section("Best light", (r.lighting || []).length ? starTable(r.lighting) : "")}
+        ${(r.strengths || []).length || (r.avoid || []).length ? `<div class="detail-section cols">
+          ${(r.strengths || []).length ? `<div><h3>Strengths</h3>${ul(r.strengths)}</div>` : ""}
+          ${(r.avoid || []).length ? `<div><h3>Not ideal for</h3>${ul(r.avoid)}${para(r.avoidNote)}</div>` : ""}</div>` : ""}
+        ${section("Compared with the base simulation", listBlock(r.compare))}
+        ${section("How to shoot it", listBlock(r.howto))}
+        ${section("Ratings", (r.ratings || []).length ? starTable(r.ratings) : "")}
+        ${(r.story || []).length ? `<details class="story"><summary>The story behind it</summary>${renderBlocks(r.story)}</details>` : ""}
+        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">About ${esc(simLabel(r.filmSimulation))} on the X-T1 →</button></p>` : ""}
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
         ${r.draft ? "" : `<button type="button" class="btn" data-share="${esc(r.id)}">Copy link</button>`}
         <span class="spacer"></span>
-        ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">Use as starting point</button>`}
+        ${r.draft ? `<button type="button" class="btn" data-edit="${esc(r.id)}">Edit draft</button>` : `<button type="button" class="btn" data-duplicate="${esc(r.id)}">${isIdea(r) ? "Write the settings" : "Use as starting point"}</button>`}
       </div>`;
     const dlg = $("#detail");
     if (!dlg.open) dlg.showModal();
@@ -429,7 +526,12 @@
     del.hidden = !state.editingId;
     delete del.dataset.armed;
     del.textContent = "Delete draft";
-    const r = recipe ? { ...recipe, ...(asCopy ? { name: `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
+    const r = recipe ? { ...recipe, ...(asCopy ? { name: recipe.concept ? recipe.name : `${recipe.name} (my version)`, origin: "adapted", credit: recipe.credit || recipe.author || "" } : {}) } : { origin: "original" };
+    if (asCopy) delete r.concept;
+    // cookbook-only fields aren't in the form: carry them into the draft
+    const CARRY = ["collection", "tagline", "palette", "contrast", "character", "goodFor", "lighting", "strengths", "avoid",
+      "avoidNote", "lensNote", "compare", "howto", "ratings", "story", "profile"];
+    state.carry = Object.fromEntries(CARRY.filter(k => r[k] !== undefined).map(k => [k, r[k]]));
 
     $("#editorFields").innerHTML = FIELDS.map(f => {
       if (f.group) return `<div class="group-title">${esc(f.group)}${f.note ? `<span>${esc(f.note)}</span>` : ""}</div>`;
@@ -467,6 +569,7 @@
       return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
     }).join("");
     state.editPhotos = photosOf(r);
+    setTimeout(applyBodyLimits);
     renderPhotoStrip();
     updatePreview();
     $("#editor").showModal();
@@ -511,6 +614,18 @@
         : `<p class="lp-empty">Add your lenses in <button type="button" class="linkish" data-goto-lenses>My lenses</button> to pick them here with one tap.</p>`}
       <input type="text" name="lensesOther" placeholder="${kit.length ? "Other lenses (comma separated)" : "Lenses (comma separated)"}" value="${esc(others.join(", "))}" aria-label="Other lenses">
     </div>`;
+  }
+
+  function applyBodyLimits() {
+    const f = $("#editorForm");
+    const limited = LIMITED_SENSORS.has(f.sensor.value);
+    ["grainEffect", "grainSize", "colorChromeEffect", "colorChromeFxBlue", "clarity"].forEach(k => {
+      const el = f[k]; if (!el) return;
+      el.disabled = limited;
+      if (limited) el.value = "";
+      el.title = limited ? "Not available on this camera" : "";
+      el.closest("label").classList.toggle("is-off", limited);
+    });
   }
 
   function updatePreview() {
@@ -558,7 +673,7 @@
   function saveDraft() {
     const form = $("#editorForm");
     if (!form.reportValidity()) return false;
-    const r = readEditor();
+    const r = { ...state.carry, ...readEditor() };
     r.id = state.editingId || uniqueId(r.name);
     const i = state.drafts.findIndex(d => d.id === r.id);
     if (i >= 0) state.drafts[i] = r; else state.drafts.unshift(r);
@@ -582,7 +697,7 @@
   }
 
   // ── Events ──────────────────────────────────────────────────
-  ["#search", "#filterSim", "#filterSensor", "#filterBody", "#filterOrigin", "#sort"].forEach(s =>
+  ["#search", "#filterSim", "#filterSensor", "#filterBody", "#filterStatus", "#sort"].forEach(s =>
     $(s).addEventListener("input", render));
   $("#filterSim").addEventListener("input", renderGuide);
 
@@ -596,12 +711,11 @@
   });
 
   $("#tagbar").addEventListener("click", e => {
-    const b = e.target.closest("[data-tag]");
+    const b = e.target.closest("[data-coll]");
     if (!b) return;
-    const t = b.dataset.tag;
-    state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
-    b.setAttribute("aria-pressed", state.tags.has(t));
-    render();
+    state.collection = b.dataset.coll;
+    $("#tagbar").querySelectorAll("[data-coll]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderCollInfo(); render();
   });
 
   function toggleFav(id) {
@@ -707,11 +821,12 @@
       const b = findBody(e.target.value), f = $("#editorForm");
       if (b) { f.sensor.value = b.sensor; f.processor.value = b.processor || ""; }
     }
+    if (["body", "sensor"].includes(e.target.name)) applyBodyLimits();
   });
   $("#editorForm").addEventListener("submit", e => { e.preventDefault(); saveDraft(); });
   $("#copyCodeBtn").addEventListener("click", () => {
     if (!$("#editorForm").reportValidity()) return;
-    const r = readEditor();
+    const r = { ...state.carry, ...readEditor() };
     r.id = state.editingId || uniqueId(r.name);
     const refs = photosOf(r);
     const hasLocal = refs.some(PhotoStore.isLocal);
@@ -737,6 +852,19 @@
   });
 
   document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  document.addEventListener("click", e => {
+    const g = e.target.closest("[data-guide]");
+    if (g) { openGuide(g.dataset.guide); return; }
+    const sr = e.target.closest("[data-sim-recipes]");
+    if (sr) {
+      showView("recipes");
+      const sim = sr.dataset.simRecipes;
+      $("#search").value = "";
+      $("#filterSim").value = baseSim(sim); renderGuide(); render();
+      $("#count").scrollIntoView({ block: "start" });
+    }
+  });
+  $("#guideSelect").addEventListener("change", e => openGuide(e.target.value));
   $("#lensForm").addEventListener("submit", e => {
     e.preventDefault();
     const t = $("#lensInput");
@@ -778,6 +906,7 @@
 
   function openFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
+    if (id.startsWith("g-") && guideArticle(id)) return openGuide(id);
     if (id && byId(id)) openDetail(id, { push: false });
   }
   window.addEventListener("hashchange", openFromHash);

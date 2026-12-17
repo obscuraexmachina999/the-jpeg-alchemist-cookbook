@@ -4,11 +4,19 @@ A small website for sharing film simulation recipes (Fujifilm-style in-camera se
 
 No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 
+## What's in it
+
+The recipes and guide come from *The Big FujiFilmSim Cookbook* (Fujifilm X-T1 edition):
+
+- **15 ready-to-shoot recipes** with full settings: 9 Kodak-inspired (Ektachrome 100SW, Kodachrome 64 and II, Kodacolor, ColorPlus, Gold 200, Platinum, Portra 160 and 400) and 6 Fujifilm-inspired (Astia Portrait, Classic Chrome Documentary, Fujichrome Slide, Pro Film, Provia Negative, Yosemite Velvia). Each has its look, mood, best light, strengths and limits, an exposure guide, lens pairings, how to shoot it and ratings
+- **49 recipe ideas** across the Cine, Monochrome, Seasonal and Night collections. Each has a base film simulation and a described look, but no settings yet. "Write the settings" turns one into a draft to fill in
+- **A Guide**: getting started, how the X-T1 JPEG engine works, a profile of each film simulation on the X-T1, and a 16-topic glossary (white balance shift, dynamic range, highlight and shadow tone and more)
+
 ## What it does
 
 - **Film-box tiles**: every recipe gets a colour-block "film box" icon in the style of the camera's film simulation menu, showing that recipe's own white balance and ISO (with a sample photo, the box sits in the corner)
 - **Film simulation guide**: a strip of all 14 film simulations with a short description of each; tap one to see its recipes
-- **Search and filter** by name, tag, film simulation, sensor, and whether a recipe is your original or adapted from someone else
+- **Search and filter** by name, mood, film simulation, camera body, sensor, collection, and whether a recipe is ready to shoot or still an idea
 - **Recipe page** with every setting laid out like the camera menu
 - **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
 - **Favourites** saved in the visitor's browser
@@ -51,7 +59,7 @@ Acros and Monochrome can take a colour filter: write `"Acros +Ye"`, `"Acros +R"`
 
 ## Adding your recipes
 
-All recipes are in **`recipes.js`**. The three in there now are samples; replace them with your own.
+All recipes are in **`recipes.js`**, in cookbook order. To write the settings for an idea, find it in `recipes.js`, add the settings and delete its `"concept": true` line.
 
 The easiest way:
 1. Open the site and click **+ New recipe**
