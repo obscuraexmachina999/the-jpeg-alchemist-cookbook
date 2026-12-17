@@ -25,6 +25,14 @@
       <p>Settings I've made or used over the years. Open one, copy it into a custom slot on your camera and go shoot.</p>
     </section>
 
+    <section class="guide" aria-labelledby="guideTitle">
+      <div class="guide-head">
+        <h2 id="guideTitle">Film simulations</h2>
+        <p>Tap one to see its recipes</p>
+      </div>
+      <div class="sims" id="sims"></div>
+    </section>
+
     <section class="controls" aria-label="Search and filter">
       <input id="search" type="search" placeholder="Search by name, tag, mood…" aria-label="Search recipes">
       <select id="filterSim" aria-label="Filter by film simulation"><option value="">All film simulations</option></select>
@@ -63,6 +71,7 @@
         <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
       </div>
       <p class="hint">Drafts are saved in this browser only. To publish one for everyone, use <b>Copy as code</b> and paste it into <code>recipes.js</code>.</p>
+      <div class="editor-preview" id="editorPreview" aria-live="polite"></div>
       <div class="form-grid" id="editorFields"></div>
       <div class="modal-actions">
         <button class="btn" type="button" id="deleteDraftBtn" hidden>Delete draft</button>
@@ -75,6 +84,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="filmbox.js"></script>
   <script src="recipes.js"></script>
   <script src="app.js"></script>
 </body>

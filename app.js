@@ -9,24 +9,6 @@
   ];
   const SENSORS = ["X-Trans I", "X-Trans II", "X-Trans III", "X-Trans IV", "X-Trans V", "Bayer", "GFX"];
 
-  // Colour swatches used when a recipe has no photo.
-  const SWATCH = {
-    "Provia": ["#4f86b8", "#e6c79a", "#5f8f4e"],
-    "Velvia": ["#1f6fb5", "#f2a531", "#2f9b47"],
-    "Astia": ["#89aecb", "#efd3c0", "#8fb28a"],
-    "Classic Chrome": ["#5f7480", "#c9b394", "#6f7a5c"],
-    "Reala Ace": ["#5c8fb0", "#e3bf98", "#6b9562"],
-    "Pro Neg Hi": ["#6e8fa6", "#dbb79a", "#7d9670"],
-    "Pro Neg Std": ["#8199a8", "#d6bfa9", "#8c9c80"],
-    "Classic Neg": ["#3f6a73", "#d9a77a", "#a0904f"],
-    "Nostalgic Neg": ["#7b8f86", "#e8b37a", "#b9844f"],
-    "Eterna": ["#2f4f57", "#a99c86", "#4c5c4e"],
-    "Eterna Bleach Bypass": ["#3c4646", "#8f8a80", "#525a53"],
-    "Acros": ["#1b1b1b", "#d9d9d9", "#5a5a5a"],
-    "Monochrome": ["#262626", "#cfcfcf", "#6b6b6b"],
-    "Sepia": ["#3b2a1a", "#d9bf94", "#7a5a38"]
-  };
-
   // Settings shown on the detail view, in the order they appear in the camera menu.
   const SETTINGS = [
     ["filmSimulation", "Film Simulation"],
@@ -136,11 +118,12 @@
     }
   }
 
-  function swatchStyle(r) {
+  const boxFor = r => FilmBox.render(r.filmSimulation, { wb: r.whiteBalance, iso: r.iso });
+
+  function art(r, cls = "") {
     const img = safeUrl(r.image);
-    if (img) return `background-image:url('${esc(img)}')`;
-    const [a, b, c] = SWATCH[r.filmSimulation] || ["#555", "#999", "#777"];
-    return `background:linear-gradient(160deg, ${a} 0%, ${a} 30%, ${b} 62%, ${c} 100%)`;
+    const style = img ? `background-image:url('${esc(img)}')` : `--tint:${FilmBox.tint(r.filmSimulation)}`;
+    return `<div class="art ${cls}${img ? " has-photo" : ""}" style="${style}">${boxFor(r)}`;
   }
 
   function recipeAsText(r) {
@@ -177,7 +160,7 @@
 
   function buildFilters() {
     const recipes = all();
-    const sims = FILM_SIMS.filter(s => recipes.some(r => r.filmSimulation === s));
+    const sims = FILM_SIMS;
     const sensors = SENSORS.filter(s => recipes.some(r => r.sensor === s));
     const simEl = $("#filterSim"), senEl = $("#filterSensor");
     const keepSim = simEl.value, keepSen = senEl.value;
@@ -186,6 +169,7 @@
     simEl.value = sims.includes(keepSim) ? keepSim : "";
     senEl.value = sensors.includes(keepSen) ? keepSen : "";
 
+    renderGuide();
     const tags = [...new Set(recipes.flatMap(r => r.tags || []))].sort((a, b) => a.localeCompare(b));
     [...state.tags].forEach(t => { if (!tags.includes(t)) state.tags.delete(t); });
     $("#tagbar").innerHTML = tags.map(t =>
@@ -218,6 +202,21 @@
     return list;
   }
 
+  // ── Film simulation guide ───────────────────────────────────
+  function renderGuide() {
+    const recipes = all();
+    const current = $("#filterSim").value;
+    $("#sims").innerHTML = FILM_SIMS.map(sim => {
+      const n = recipes.filter(r => r.filmSimulation === sim).length;
+      return `<button type="button" class="sim${n ? "" : " none"}" data-sim="${esc(sim)}" aria-pressed="${current === sim}">
+        ${FilmBox.render(sim, { label: sim })}
+        <b>${esc(sim)}</b>
+        <span class="n">${n ? `${n} recipe${n === 1 ? "" : "s"}` : "No recipes yet"}</span>
+        <span class="about">${esc(FilmBox.ABOUT[sim] || "")}</span>
+      </button>`;
+    }).join("");
+  }
+
   // ── Rendering ───────────────────────────────────────────────
   function render() {
     const list = filtered();
@@ -228,14 +227,13 @@
 
     $("#grid").innerHTML = list.length ? list.map(r => `
       <article class="card" tabindex="0" role="button" data-open="${esc(r.id)}" aria-label="Open ${esc(r.name)}">
-        <div class="swatch${safeUrl(r.image) ? " has-photo" : ""}" style="${swatchStyle(r)}">
-          <span class="sim-badge">${esc(r.filmSimulation)}</span>
-        </div>
+        ${art(r)}</div>
         <button type="button" class="icon-btn fav" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}"
           aria-label="${state.favs.has(r.id) ? "Remove from" : "Add to"} favourites">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <div class="card-body">
           <h2 class="card-title"><span>${esc(r.name)}</span>${r.draft ? '<span class="pill draft">Draft</span>' : r.origin === "adapted" ? '<span class="pill">Adapted</span>' : ""}</h2>
-          <p class="card-meta">${esc([r.sensor, r.bestFor].filter(Boolean).join(" · "))}</p>
+          <p class="card-meta">${esc([r.filmSimulation, r.sensor].filter(Boolean).join(" · "))}</p>
+          ${r.bestFor ? `<p class="card-meta">${esc(r.bestFor)}</p>` : ""}
           ${(r.tags || []).length ? `<div class="card-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
         </div>
       </article>`).join("")
@@ -254,8 +252,7 @@
       : r.author ? `By ${esc(r.author)}` : "";
 
     $("#detailBody").innerHTML = `
-      <div class="swatch detail-hero${safeUrl(r.image) ? " has-photo" : ""}" style="${swatchStyle(r)}">
-        <span class="sim-badge">${esc(r.filmSimulation)}</span>
+      ${art(r, "detail-hero")}
         <button type="button" class="icon-btn fav-big" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}" aria-label="Favourite">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
       </div>
@@ -309,7 +306,15 @@
       }
       return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
     }).join("");
+    updatePreview();
     $("#editor").showModal();
+  }
+
+  function updatePreview() {
+    const f = $("#editorForm");
+    const sim = f.filmSimulation.value;
+    $("#editorPreview").innerHTML = `${FilmBox.render(sim, { wb: f.whiteBalance.value, iso: f.iso.value })}
+      <p><b>${esc(sim)}</b><br>${esc(FilmBox.ABOUT[sim] || "")}</p>`;
   }
 
   function readEditor() {
@@ -358,6 +363,16 @@
   // ── Events ──────────────────────────────────────────────────
   ["#search", "#filterSim", "#filterSensor", "#filterOrigin", "#sort"].forEach(s =>
     $(s).addEventListener("input", render));
+  $("#filterSim").addEventListener("input", renderGuide);
+
+  $("#sims").addEventListener("click", e => {
+    const b = e.target.closest("[data-sim]");
+    if (!b) return;
+    const sel = $("#filterSim");
+    sel.value = sel.value === b.dataset.sim ? "" : b.dataset.sim;
+    renderGuide(); render();
+    if (sel.value) $("#count").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   $("#tagbar").addEventListener("click", e => {
     const b = e.target.closest("[data-tag]");
@@ -404,6 +419,9 @@
   });
 
   $("#newRecipeBtn").addEventListener("click", () => openEditor());
+  $("#editorForm").addEventListener("input", e => {
+    if (["filmSimulation", "whiteBalance", "iso"].includes(e.target.name)) updatePreview();
+  });
   $("#editorForm").addEventListener("submit", e => { e.preventDefault(); saveDraft(); });
   $("#copyCodeBtn").addEventListener("click", () => {
     if (!$("#editorForm").reportValidity()) return;

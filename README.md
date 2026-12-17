@@ -6,7 +6,8 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 
 ## What it does
 
-- **Browse** recipes as cards, each with a colour swatch for its film simulation (or your own sample photo)
+- **Film-box tiles**: every recipe gets a colour-block "film box" icon in the style of the camera's film simulation menu, showing that recipe's own white balance and ISO (with a sample photo, the box sits in the corner)
+- **Film simulation guide**: a strip of all 14 film simulations with a short description of each; tap one to see its recipes
 - **Search and filter** by name, tag, film simulation, sensor, and whether a recipe is your original or adapted from someone else
 - **Recipe page** with every setting laid out like the camera menu
 - **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
