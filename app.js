@@ -64,6 +64,8 @@
     { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
     { key: "processor", label: "Processor", type: "select", options: ["", ...PROCESSORS] },
     { key: "otherCameras", label: "Also works on (comma separated)", list: true, full: true, ph: "e.g. X-T4, X100V" },
+    { group: "Photos", note: "The first photo is the cover on the recipe card." },
+    { key: "photos", type: "photos" },
     { group: "Settings", note: `${BODY_NOTE}.` },
     { key: "grainEffect", label: "Grain Effect", type: "select", options: OPTS.grain },
     { key: "grainSize", label: "Grain size", type: "select", options: OPTS.grainSize },
@@ -92,8 +94,8 @@
     { key: "tags", label: "Tags (comma separated)", list: true },
     { key: "origin", label: "Origin", type: "select", options: OPTS.origin, labels: { original: "My original", adapted: "Adapted from someone" } },
     { key: "credit", label: "Original creator (if adapted)" },
-    { key: "creditUrl", label: "Link to original", type: "url" },
-    { key: "image", label: "Sample photo URL" }
+    { key: "creditUrl", label: "Link to original", type: "url" }
+
   ];
 
   // ── State ───────────────────────────────────────────────────
@@ -108,6 +110,7 @@
     drafts: load(LS_DRAFTS, []),
     lenses: load(LS_LENSES, []),
     tags: new Set(),
+    editPhotos: [],
     editingId: null
   };
 
@@ -148,12 +151,30 @@
     }
   }
 
+  const photosOf = r => [r.image, ...(r.photos || [])].filter(Boolean);
+  const photoSrc = ref => PhotoStore.src(ref);
+
   const boxFor = r => FilmBox.render(r.filmSimulation, { wb: r.whiteBalance, iso: r.iso });
 
-  function art(r, cls = "") {
-    const img = safeUrl(r.image);
+  function art(r) {
+    const all = photosOf(r).map(photoSrc).filter(Boolean);
+    const img = all[0];
     const style = img ? `background-image:url('${esc(img)}')` : `--tint:${FilmBox.tint(r.filmSimulation)}`;
-    return `<div class="art ${cls}${img ? " has-photo" : ""}" style="${style}">${boxFor(r)}`;
+    return `<div class="art${img ? " has-photo" : ""}" style="${style}">${boxFor(r)}${all.length > 1 ? `<span class="ph-count">${all.length} photos</span>` : ""}`;
+  }
+
+  // Recipe page header: a photo viewer when there are photos, else the film box.
+  function hero(r) {
+    const pics = photosOf(r).map(photoSrc).filter(Boolean);
+    if (!pics.length) return `<div class="art detail-hero" style="--tint:${FilmBox.tint(r.filmSimulation)}">${boxFor(r)}`;
+    return `<div class="art detail-hero has-photo photo-hero">
+      <img id="heroImg" src="${esc(pics[0])}" alt="${esc(r.name)}, photo 1 of ${pics.length}">${boxFor(r)}`;
+  }
+  function gallery(r) {
+    const pics = photosOf(r).map(photoSrc).filter(Boolean);
+    if (pics.length < 2) return "";
+    return `<div class="gallery" role="group" aria-label="Photos">${pics.map((u, i) =>
+      `<button type="button" class="thumb" data-photo="${i}" aria-pressed="${i === 0}" aria-label="Show photo ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>`;
   }
 
   function bodyLine(r) {
@@ -368,10 +389,11 @@
       : r.author ? `By ${esc(r.author)}` : "";
 
     $("#detailBody").innerHTML = `
-      ${art(r, "detail-hero")}
+      ${hero(r)}
         <button type="button" class="icon-btn fav-big" data-fav="${esc(r.id)}" aria-pressed="${state.favs.has(r.id)}" aria-label="Favourite">${state.favs.has(r.id) ? "★" : "☆"}</button>
         <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
       </div>
+      ${gallery(r)}
       <div class="detail-content">
         <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : ""}</h2>
         <p class="detail-sub">${[credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
@@ -416,6 +438,15 @@
         : f.key === "otherCameras" ? cams.slice(1).join(", ")
         : f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
       if (f.type === "lenses") return lensPicker(r.lenses || []);
+      if (f.type === "photos") return `<div class="full photo-field">
+        <div class="photo-strip" id="photoStrip"></div>
+        <label class="drop" id="photoDrop">
+          <input type="file" id="photoInput" accept="image/*" multiple class="vh">
+          <b>Upload photos</b><span>Drop images here or tap to choose. They're resized and kept in this browser.</span>
+        </label>
+        <div class="photo-url"><input type="text" id="photoUrl" placeholder="…or add one by link or path, e.g. images/harbour.jpg" aria-label="Photo link or path">
+        <button type="button" class="btn" id="photoUrlAdd">Add</button></div>
+      </div>`;
       const attrs = `name="${f.key}"${f.req ? " required" : ""}${f.ph ? ` placeholder="${esc(f.ph)}"` : ""}`;
       let input;
       if (f.type === "body") {
@@ -435,9 +466,39 @@
       }
       return `<label class="${f.full ? "full" : ""}"><span class="${f.req ? "req" : ""}">${esc(f.label)}</span>${input}</label>`;
     }).join("");
+    state.editPhotos = photosOf(r);
+    renderPhotoStrip();
     updatePreview();
     $("#editor").showModal();
   }
+
+  function renderPhotoStrip() {
+    const list = state.editPhotos;
+    $("#photoStrip").innerHTML = list.map((ref, i) => {
+      const u = photoSrc(ref);
+      return `<div class="ph${i === 0 ? " is-cover" : ""}">
+        ${u ? `<img src="${esc(u)}" alt="Photo ${i + 1}">` : `<span class="ph-missing">Not available</span>`}
+        ${i === 0 ? '<span class="cover-tag">Cover</span>' : `<button type="button" class="ph-btn ph-cover" data-ph-cover="${i}">Make cover</button>`}
+        <button type="button" class="ph-btn ph-del" data-ph-del="${i}" aria-label="Remove photo ${i + 1}">×</button>
+      </div>`;
+    }).join("");
+    $("#downloadPhotosBtn").hidden = !list.some(PhotoStore.isLocal);
+  }
+
+  async function addPhotoFiles(files) {
+    const imgs = [...files].filter(f => f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+    if (!imgs.length) return toast("Those files aren't images");
+    toast(`Adding ${imgs.length} photo${imgs.length === 1 ? "" : "s"}…`);
+    let failed = 0;
+    for (const f of imgs) {
+      try { state.editPhotos.push(await PhotoStore.add(f)); renderPhotoStrip(); }
+      catch { failed++; }
+    }
+    toast(failed ? `${failed} photo${failed === 1 ? "" : "s"} couldn't be read` : "Photos added");
+  }
+
+  // Name local photos for export: images/<recipe-id>-<n>.jpg
+  const exportName = (id, i) => `images/${id}-${i + 1}.jpg`;
 
   function lensPicker(current) {
     const kit = state.lenses.map(l => l.name);
@@ -464,13 +525,17 @@
     const data = new FormData(form);
     const r = {};
     FIELDS.forEach(f => {
-      if (!f.key || ["body", "otherCameras", "lenses"].includes(f.key)) return;
+      if (!f.key || ["body", "otherCameras", "lenses", "photos"].includes(f.key)) return;
       const raw = (data.get(f.key) ?? "").toString().trim();
       if (raw === "") return;
       if (f.list) r[f.key] = raw.split(",").map(s => s.trim()).filter(Boolean);
       else if (f.type === "number") r[f.key] = Number(raw);
       else r[f.key] = raw;
     });
+    if (state.editPhotos.length) {
+      r.image = state.editPhotos[0];
+      if (state.editPhotos.length > 1) r.photos = state.editPhotos.slice(1);
+    }
     const list = v => (v ?? "").toString().split(",").map(x => x.trim()).filter(Boolean);
     const cameras = [data.get("body"), ...list(data.get("otherCameras"))].filter(Boolean);
     if (cameras.length) r.cameras = [...new Set(cameras)];
@@ -500,8 +565,13 @@
     save(LS_DRAFTS, state.drafts);
     $("#editor").close();
     buildFilters(); render();
+    pruneDraftPhotos();
     toast("Draft saved in this browser");
     return true;
+  }
+
+  function pruneDraftPhotos() {
+    PhotoStore.prune(state.drafts.flatMap(photosOf));
   }
 
   function recipeAsCode(r) {
@@ -570,6 +640,67 @@
   });
 
   $("#newRecipeBtn").addEventListener("click", () => openEditor());
+
+  // Photo uploads in the editor
+  const fieldsEl = $("#editorFields");
+  fieldsEl.addEventListener("change", e => {
+    if (e.target.id === "photoInput") { addPhotoFiles(e.target.files); e.target.value = ""; }
+  });
+  fieldsEl.addEventListener("dragover", e => {
+    const d = e.target.closest("#photoDrop");
+    if (d) { e.preventDefault(); d.classList.add("over"); }
+  });
+  fieldsEl.addEventListener("dragleave", e => { e.target.closest("#photoDrop")?.classList.remove("over"); });
+  fieldsEl.addEventListener("drop", e => {
+    const d = e.target.closest("#photoDrop");
+    if (!d) return;
+    e.preventDefault(); d.classList.remove("over");
+    addPhotoFiles(e.dataTransfer.files);
+  });
+  fieldsEl.addEventListener("click", e => {
+    const t = e.target.closest("[data-ph-del],[data-ph-cover],#photoUrlAdd");
+    if (!t) return;
+    if (t.id === "photoUrlAdd") {
+      const inp = $("#photoUrl"), v = inp.value.trim();
+      if (!v) return inp.focus();
+      if (!PhotoStore.src(v)) return toast("Use a web link (https://…) or a path like images/photo.jpg");
+      state.editPhotos.push(v); inp.value = "";
+    } else if (t.dataset.phDel) {
+      state.editPhotos.splice(+t.dataset.phDel, 1);
+    } else {
+      const [p] = state.editPhotos.splice(+t.dataset.phCover, 1);
+      state.editPhotos.unshift(p);
+    }
+    renderPhotoStrip();
+  });
+  fieldsEl.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.id === "photoUrl") { e.preventDefault(); $("#photoUrlAdd").click(); }
+  });
+  $("#downloadPhotosBtn").addEventListener("click", async () => {
+    const id = state.editingId || uniqueId($("#editorForm").name.value || "recipe");
+    let i = 0;
+    for (const ref of state.editPhotos) {
+      if (PhotoStore.isLocal(ref)) {
+        try {
+          const url = URL.createObjectURL(await PhotoStore.blob(ref));
+          const a = Object.assign(document.createElement("a"), { href: url, download: exportName(id, i).split("/")[1] });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } catch { toast("Downloads aren't allowed here"); return; }
+      }
+      i++;
+    }
+  });
+
+  // Gallery on the recipe page
+  $("#detailBody").addEventListener("click", e => {
+    const t = e.target.closest("[data-photo]");
+    if (!t) return;
+    const img = $("#heroImg");
+    img.src = t.querySelector("img").src;
+    img.alt = img.alt.replace(/photo \d+/, `photo ${+t.dataset.photo + 1}`);
+    $("#detailBody").querySelectorAll("[data-photo]").forEach(b => b.setAttribute("aria-pressed", b === t));
+  });
   $("#editorForm").addEventListener("input", e => {
     if (["filmSimulation", "whiteBalance", "iso"].includes(e.target.name)) updatePreview();
     if (e.target.name === "body") {
@@ -582,7 +713,12 @@
     if (!$("#editorForm").reportValidity()) return;
     const r = readEditor();
     r.id = state.editingId || uniqueId(r.name);
-    copy(recipeAsCode(r), "Code copied — paste it into recipes.js");
+    const refs = photosOf(r);
+    const hasLocal = refs.some(PhotoStore.isLocal);
+    const paths = refs.map((ref, i) => PhotoStore.isLocal(ref) ? exportName(r.id, i) : ref);
+    delete r.image; delete r.photos;
+    if (paths.length) { r.image = paths[0]; if (paths.length > 1) r.photos = paths.slice(1); }
+    copy(recipeAsCode(r), hasLocal ? "Code copied. Use Download photos and put them in the images folder" : "Code copied — paste it into recipes.js");
   });
   $("#deleteDraftBtn").addEventListener("click", () => {
     const btn = $("#deleteDraftBtn");
@@ -594,6 +730,7 @@
     }
     state.drafts = state.drafts.filter(d => d.id !== state.editingId);
     save(LS_DRAFTS, state.drafts);
+    pruneDraftPhotos();
     $("#editor").close();
     buildFilters(); render();
     toast("Draft deleted");
@@ -648,6 +785,12 @@
   // ── Start ───────────────────────────────────────────────────
   buildFilters();
   render();
+  // Uploaded photos load asynchronously; re-render once they're ready.
+  PhotoStore.loadAll().then(() => {
+    render();
+    if ($("#detail").open) openFromHash();
+    pruneDraftPhotos();
+  });
   $("#lensCount").textContent = state.lenses.length || "";
   openFromHash();
 })();

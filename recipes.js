@@ -29,6 +29,8 @@
  *    lenses               Lenses Used  ["XF 23mm f/2", ...]
  *    adjustments          Adjustments  (text)
  *    notes                Field Notes  (text)
+ *    image                Cover photo, e.g. "images/harbour-light-1.jpg"
+ *    photos               More photos, e.g. ["images/harbour-light-2.jpg"]
  *
  *  Tip: use the "New recipe" button in the app to fill in a form,
  *  then "Copy as code" and paste the result into this list.

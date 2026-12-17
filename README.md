@@ -12,6 +12,7 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 - **Recipe page** with every setting laid out like the camera menu
 - **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
 - **Favourites** saved in the visitor's browser
+- **Photos**: upload your own sample photos to any recipe. The first is the card's cover and the recipe page has a gallery
 - **Camera bodies**: every Fujifilm body with in-camera film simulations, grouped by sensor, with its processor (see `cameras.js`). Picking a body fills in the sensor and processor, and visitors can filter recipes by body or sensor
 - **My lenses** tab: each visitor keeps a list of the lenses they own (saved in their browser). Those lenses show up as one-tap picks under "Lenses Used" in the recipe form, and each lens links to the recipes that use it
 - **New recipe** form: visitors can draft their own recipes or tweak one of yours ("Use as starting point"). Drafts stay in their browser.
@@ -61,7 +62,12 @@ Only `name` and `filmSimulation` are required. Leave out any setting a recipe do
 
 **Recipes you got from someone else:** set `origin: "adapted"` and put their name in `credit` (and a link in `creditUrl` if you have one). The site shows "Recipe by …" on those.
 
-**Sample photos:** put images in the `images/` folder and set `image: "images/your-photo.jpg"` on the recipe.
+**Photos:** in the recipe form, upload photos (or drag them in). The first one is the cover on the card; the recipe page shows them all in a gallery. Uploads are resized and kept in that browser only, so to show photos to everyone:
+1. In the form, click **Download photos**. Each file is named after the recipe, e.g. `harbour-light-1.jpg`
+2. Put those files in the `images/` folder
+3. Click **Copy as code** and paste into `recipes.js`. The code already points at `images/harbour-light-1.jpg` and so on
+
+In `recipes.js`, `image` is the cover and `photos` lists any extra photos, e.g. `image: "images/harbour-light-1.jpg", photos: ["images/harbour-light-2.jpg"]`.
 
 ## Camera bodies
 
