@@ -639,7 +639,13 @@ details.danger summary { cursor: pointer; color: #ffb4c0; }
 .caption { margin: .8rem 1rem 0; line-height: 1.55; overflow-wrap: anywhere; }
 .recipe-tag { margin: .5rem 1rem 0; font-size: .9rem; color: var(--muted); }
 .post-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .8rem 1rem; }
-.like[aria-pressed="true"] { color: #ff8fa8; border-color: #a33a4f; }
+.like[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: #3b2d14; }
+.thumbs-up { font: inherit; font-size: .85rem; line-height: 1; display: inline-flex; align-items: center; gap: .3rem; cursor: pointer;
+  background: none; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .25rem .6rem; }
+.thumbs-up:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.thumbs-up[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: #3b2d14; }
+.thumbs-up:disabled { cursor: default; opacity: .75; }
+.community-actions .thumbs-up { padding: .45rem .8rem; font-size: .95rem; }
 .comments { border-top: 1px solid var(--line); padding: .8rem 1rem; display: grid; gap: .7rem; }
 .comment p { margin: .25rem 0 0 2.5rem; overflow-wrap: anywhere; }
 .comment .actions-row { margin: .2rem 0 0 2.5rem; font-size: .85rem; }
