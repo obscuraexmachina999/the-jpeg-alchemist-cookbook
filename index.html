@@ -210,14 +210,16 @@
         <h2 id="editorTitle">New recipe</h2>
         <button class="icon-btn" type="button" data-close aria-label="Close">×</button>
       </div>
-      <p class="hint">Drafts are saved in this browser only. To publish one for everyone, use <b>Copy as code</b> and paste it into <code>recipes.js</code>.</p>
+      <p class="hint">Your drafts are saved on this device, and backed up to your account when you're signed in. To publish one for everyone, save it, open it, and choose <b>Share with the community</b>.</p>
       <div class="editor-preview" id="editorPreview" aria-live="polite"></div>
       <div class="form-grid" id="editorFields"></div>
       <div class="modal-actions">
         <button class="btn" type="button" id="deleteDraftBtn" hidden>Delete draft</button>
         <span class="spacer"></span>
-        <button class="btn" type="button" id="downloadPhotosBtn" hidden>Download photos</button>
-        <button class="btn" type="button" id="copyCodeBtn">Copy as code</button>
+        <span class="admin-tools" id="adminTools" hidden><!-- for site admins adding recipes to the built-in library -->
+          <button class="btn" type="button" id="downloadPhotosBtn" hidden>Download photos</button>
+          <button class="btn" type="button" id="copyCodeBtn">Copy as code</button>
+        </span>
         <button class="btn btn-primary" type="submit">Save draft</button>
       </div>
     </form>

@@ -989,12 +989,16 @@
     if (uid) syncNow();
     loadShared();
   }
+  // "Copy as code" in the recipe form is for admins adding recipes to the built-in library.
+  const adminTools = () => { const el = $("#adminTools"); if (el) el.hidden = !isAdmin(); };
   C.onChange(() => {
+    adminTools();
     renderHeader();
     userChanged();
     const v = viewFor(location.hash);
     if (v && v !== "legal") CB.onView(v);
   });
+  adminTools();
   C.onSignedIn = () => { if (location.hash === "#account" && !C.recovering && me()) location.hash = `#u/${me().username}`; };
 
   renderHeader();
