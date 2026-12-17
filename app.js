@@ -7,7 +7,9 @@
     "Classic Neg", "Nostalgic Neg", "Eterna", "Eterna Bleach Bypass",
     "Acros", "Monochrome", "Sepia"
   ];
-  const SENSORS = ["X-Trans I", "X-Trans II", "X-Trans III", "X-Trans IV", "X-Trans V", "Bayer", "GFX"];
+  const { SENSORS: SENSOR_GROUPS, PROCESSORS } = window.CAMERA_DB;
+  const SENSORS = SENSOR_GROUPS.map(g => g.sensor);
+  const findBody = window.CAMERA_DB.find;
 
   // Acros and Monochrome can carry a colour filter, stored as e.g. "Acros +R".
   const FILTERS = { Ye: "Yellow", R: "Red", G: "Green" };
@@ -58,7 +60,10 @@
     { group: "Recipe" },
     { key: "name", label: "Recipe Name", req: true, ph: "e.g. Harbour Light" },
     { key: "filmSimulation", label: "FilmSim Base", type: "select", options: SIM_CHOICES, labels: Object.fromEntries(SIM_CHOICES.map(s => [s, simLabel(s)])), req: true },
-    { key: "cameras", label: "Camera body", list: true, ph: "e.g. X-T5" },
+    { key: "body", label: "Camera body", type: "body" },
+    { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
+    { key: "processor", label: "Processor", type: "select", options: ["", ...PROCESSORS] },
+    { key: "otherCameras", label: "Also works on (comma separated)", list: true, full: true, ph: "e.g. X-T4, X100V" },
     { group: "Settings", note: `${BODY_NOTE}.` },
     { key: "grainEffect", label: "Grain Effect", type: "select", options: OPTS.grain },
     { key: "grainSize", label: "Grain size", type: "select", options: OPTS.grainSize },
@@ -76,14 +81,13 @@
     { key: "noiseReduction", label: "High-ISO NR (−4 to +4)", type: "number", min: -4, max: 4 },
     { key: "exposureCompensation", label: "Exp Comp", ph: "e.g. +1/3 to +2/3" },
     { group: "In the field" },
-    { key: "lenses", label: "Lenses Used (comma separated)", list: true, full: true, ph: "e.g. XF 23mm f/2, XF 35mm f/1.4" },
+    { key: "lenses", label: "Lenses Used", type: "lenses" },
     { key: "adjustments", label: "Adjustments", type: "textarea", full: true, ph: "Tweaks for different light or situations" },
     { key: "notes", label: "Field Notes", type: "textarea", full: true },
     { group: "More (optional)" },
     { key: "monochromaticColor", label: "Monochromatic Color (e.g. WC +1, MG 0)" },
     { key: "dRangePriority", label: "D-Range Priority", type: "select", options: OPTS.drp },
     { key: "iso", label: "ISO (e.g. Auto, up to 6400)" },
-    { key: "sensor", label: "Sensor", type: "select", options: ["", ...SENSORS] },
     { key: "bestFor", label: "Best for" },
     { key: "tags", label: "Tags (comma separated)", list: true },
     { key: "origin", label: "Origin", type: "select", options: OPTS.origin, labels: { original: "My original", adapted: "Adapted from someone" } },
@@ -95,12 +99,14 @@
   // ── State ───────────────────────────────────────────────────
   const LS_FAVS = "fsr:favourites";
   const LS_DRAFTS = "fsr:drafts";
+  const LS_LENSES = "fsr:lenses";
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
 
   const state = {
     favs: new Set(load(LS_FAVS, [])),
     drafts: load(LS_DRAFTS, []),
+    lenses: load(LS_LENSES, []),
     tags: new Set(),
     editingId: null
   };
@@ -108,7 +114,13 @@
   const published = (Array.isArray(window.RECIPES) ? window.RECIPES : []).map((r, i) => ({
     ...r, id: r.id || slug(r.name) || `recipe-${i}`
   }));
-  const all = () => [...state.drafts.map(d => ({ ...d, draft: true })), ...published];
+  // Fill in sensor and processor from the first camera body when a recipe doesn't say.
+  function withBody(r) {
+    const b = findBody((r.cameras || [])[0]);
+    if (!b) return r;
+    return { ...r, sensor: r.sensor || b.sensor, processor: r.processor || b.processor || undefined };
+  }
+  const all = () => [...state.drafts.map(d => withBody({ ...d, draft: true })), ...published.map(withBody)];
   const byId = id => all().find(r => r.id === id);
 
   // ── Helpers ─────────────────────────────────────────────────
@@ -144,6 +156,13 @@
     return `<div class="art ${cls}${img ? " has-photo" : ""}" style="${style}">${boxFor(r)}`;
   }
 
+  function bodyLine(r) {
+    const cams = r.cameras || [];
+    if (!cams.length) return "";
+    const main = [cams[0], r.sensor, r.processor].filter(Boolean).join(" · ");
+    return cams.length > 1 ? `${main} (also works on ${cams.slice(1).join(", ")})` : main;
+  }
+
   // Plain text in the recipe-journal template.
   function recipeAsText(r) {
     const val = k => { const v = settingValue(r, k); return isSet(v) ? v : ""; };
@@ -152,7 +171,7 @@
     EXTRAS.forEach(([k, label]) => { if (val(k)) lines.push(`${label}: ${val(k)}`); });
     lines.push("", `Lenses Used: ${(r.lenses || []).join(", ")}`, `Adjustments: ${r.adjustments || ""}`,
       "", "", "Field Notes:", r.notes || "", "",
-      `(${BODY_NOTE}${(r.cameras || []).length ? `: ${r.cameras.join(", ")}` : ""})`);
+      `(${BODY_NOTE}${bodyLine(r) ? `: ${bodyLine(r)}` : ""})`);
     if (r.origin === "adapted" && r.credit) lines.push(`Recipe by ${r.credit}`);
     return lines.join("\n").replace(/\n{4,}/g, "\n\n\n");
   }
@@ -179,10 +198,21 @@
     values.forEach(v => el.append(new Option(v, v)));
   }
 
+  // <optgroup> per sensor, newest first.
+  function bodyOptions(selected = "") {
+    const known = findBody(selected);
+    const extra = selected && !known ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
+    return extra + SENSOR_GROUPS.map(g => `<optgroup label="${esc(g.sensor)} · ${esc(g.detail)}">${g.bodies.map(([m]) =>
+      `<option value="${esc(m)}"${known && known.model === m ? " selected" : ""}>${esc(m)}</option>`).join("")}</optgroup>`).join("");
+  }
+
   function buildFilters() {
     const recipes = all();
     const sims = FILM_SIMS;
-    const sensors = SENSORS.filter(s => recipes.some(r => r.sensor === s));
+    const custom = [...new Set(recipes.map(r => r.sensor).filter(s => s && !SENSORS.includes(s)))];
+    const sensors = [...SENSORS, ...custom];
+    const bodyEl = $("#filterBody"), keepBody = bodyEl.value;
+    bodyEl.innerHTML = `<option value="">All camera bodies</option>${bodyOptions(keepBody)}`;
     const simEl = $("#filterSim"), senEl = $("#filterSensor");
     const keepSim = simEl.value, keepSen = senEl.value;
     simEl.length = 1; senEl.length = 1;
@@ -204,10 +234,12 @@
     const list = all().filter(r => {
       if (sim && baseSim(r.filmSimulation) !== sim) return false;
       if (sensor && r.sensor !== sensor) return false;
+      const body = $("#filterBody").value;
+      if (body && !(r.cameras || []).some(c => c.toLowerCase() === body.toLowerCase())) return false;
       if (origin && (r.origin || "original") !== origin) return false;
       if (state.tags.size && ![...state.tags].every(t => (r.tags || []).includes(t))) return false;
       if (q) {
-        const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.credit, r.bestFor, r.notes, r.adjustments,
+        const hay = [r.name, simLabel(r.filmSimulation), r.sensor, r.processor, r.credit, r.bestFor, r.notes, r.adjustments,
           ...(r.tags || []), ...(r.cameras || []), ...(r.lenses || [])]
           .join(" ").toLowerCase();
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -237,6 +269,67 @@
         <span class="about">${esc(FilmBox.ABOUT[sim] || "")}</span>
       </button>`;
     }).join("");
+  }
+
+  // ── My lenses ───────────────────────────────────────────────
+  const saveLenses = () => { save(LS_LENSES, state.lenses); $("#lensCount").textContent = state.lenses.length || ""; };
+  const lensUses = name => all().filter(r => (r.lenses || []).some(l => l.toLowerCase() === name.toLowerCase())).length;
+
+  function renderLenses() {
+    $("#lensCount").textContent = state.lenses.length || "";
+    $("#lensList").innerHTML = state.lenses.length ? state.lenses.map(l => {
+      if (l.id === state.editingLens) return `
+        <li class="lens editing">
+          <input data-lens-name value="${esc(l.name)}" aria-label="Lens name">
+          <input data-lens-note value="${esc(l.note || "")}" placeholder="Note (optional)" aria-label="Note">
+          <div class="lens-actions"><button type="button" class="btn btn-primary" data-lens-save="${l.id}">Save</button>
+          <button type="button" class="btn" data-lens-cancel>Cancel</button></div>
+        </li>`;
+      const n = lensUses(l.name);
+      return `
+        <li class="lens">
+          <div><b>${esc(l.name)}</b>${l.note ? `<p>${esc(l.note)}</p>` : ""}</div>
+          <div class="lens-actions">
+            ${n ? `<button type="button" class="linkish" data-lens-recipes="${esc(l.name)}">${n} recipe${n === 1 ? "" : "s"}</button>` : '<span class="muted">No recipes yet</span>'}
+            <button type="button" class="btn" data-lens-edit="${l.id}">Edit</button>
+            <button type="button" class="btn" data-lens-remove="${l.id}">Remove</button>
+          </div>
+        </li>`;
+    }).join("") : `<li class="empty">No lenses yet. Add the ones in your bag above.</li>`;
+    $("#copyLensesBtn").hidden = !state.lenses.length;
+  }
+
+  function addLenses(text, note) {
+    const names = text.split(/[\n;]+/).map(x => x.trim()).filter(Boolean);
+    let added = 0;
+    names.forEach(name => {
+      if (state.lenses.some(l => l.name.toLowerCase() === name.toLowerCase())) return;
+      state.lenses.push({ id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, note: names.length === 1 ? note : "" });
+      added++;
+    });
+    saveLenses(); renderLenses();
+    toast(added ? `Added ${added} lens${added === 1 ? "" : "es"}` : "Already in your list");
+  }
+
+  function renameLens(id, name, note) {
+    const l = state.lenses.find(x => x.id === id);
+    if (!l || !name) return;
+    const old = l.name;
+    Object.assign(l, { name, note });
+    // keep your drafts pointing at the renamed lens
+    state.drafts.forEach(d => { if (d.lenses) d.lenses = d.lenses.map(x => x.toLowerCase() === old.toLowerCase() ? name : x); });
+    save(LS_DRAFTS, state.drafts);
+    state.editingLens = null;
+    saveLenses(); renderLenses();
+  }
+
+  function showView(view) {
+    const lenses = view === "lenses";
+    $("#viewRecipes").hidden = lenses;
+    $("#viewLenses").hidden = !lenses;
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
+    if (lenses) renderLenses();
+    window.scrollTo({ top: 0 });
   }
 
   // ── Rendering ───────────────────────────────────────────────
@@ -283,7 +376,7 @@
         <h2>${esc(r.name)} ${r.draft ? '<span class="pill draft">Draft</span>' : ""}</h2>
         <p class="detail-sub">${[credit, esc(r.sensor)].filter(Boolean).join(" · ")}</p>
         <dl class="settings">${rows}</dl>
-        <p class="body-note">${esc(BODY_NOTE)}${(r.cameras || []).length ? `: <b>${esc(r.cameras.join(", "))}</b>` : "."}</p>
+        <p class="body-note">${esc(BODY_NOTE)}${bodyLine(r) ? `: <b>${esc(bodyLine(r))}</b>` : "."}</p>
         ${section("Lenses Used", (r.lenses || []).length ? `<div class="card-tags">${r.lenses.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>` : "")}
         ${section("Adjustments", para(r.adjustments))}
         ${section("Field Notes", para(r.notes))}
@@ -318,12 +411,19 @@
 
     $("#editorFields").innerHTML = FIELDS.map(f => {
       if (f.group) return `<div class="group-title">${esc(f.group)}${f.note ? `<span>${esc(f.note)}</span>` : ""}</div>`;
-      const v = f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
+      const cams = r.cameras || [];
+      const v = f.key === "body" ? (cams[0] || "")
+        : f.key === "otherCameras" ? cams.slice(1).join(", ")
+        : f.list ? (r[f.key] || []).join(", ") : (r[f.key] ?? "");
+      if (f.type === "lenses") return lensPicker(r.lenses || []);
       const attrs = `name="${f.key}"${f.req ? " required" : ""}${f.ph ? ` placeholder="${esc(f.ph)}"` : ""}`;
       let input;
-      if (f.type === "select") {
+      if (f.type === "body") {
+        input = `<select ${attrs}><option value="">—</option>${bodyOptions(v)}</select>`;
+      } else if (f.type === "select") {
         input = `<select ${attrs}>${f.options.map(o =>
-          `<option value="${esc(o)}"${String(v) === o ? " selected" : ""}>${esc(f.labels?.[o] ?? (o || "—"))}</option>`).join("")}</select>`;
+          `<option value="${esc(o)}"${String(v) === o ? " selected" : ""}>${esc(f.labels?.[o] ?? (o || "—"))}</option>`).join("")}${
+          v && !f.options.includes(String(v)) ? `<option value="${esc(v)}" selected>${esc(v)}</option>` : ""}</select>`;
       } else if (f.type === "datalist") {
         input = `<input type="text" ${attrs} list="dl-${f.key}" value="${esc(v)}" autocomplete="off">
           <datalist id="dl-${f.key}">${f.options.map(o => `<option value="${esc(o)}">`).join("")}</datalist>`;
@@ -339,6 +439,19 @@
     $("#editor").showModal();
   }
 
+  function lensPicker(current) {
+    const kit = state.lenses.map(l => l.name);
+    const inKit = n => kit.some(k => k.toLowerCase() === n.toLowerCase());
+    const others = current.filter(n => !inKit(n));
+    const chosen = new Set(current.map(n => n.toLowerCase()));
+    return `<div class="full lens-pick">
+      <span class="lp-label">Lenses Used</span>
+      ${kit.length ? `<div class="lens-chips">${kit.map(n => `<label class="lchip"><input type="checkbox" name="lenses" value="${esc(n)}"${chosen.has(n.toLowerCase()) ? " checked" : ""}><span>${esc(n)}</span></label>`).join("")}</div>`
+        : `<p class="lp-empty">Add your lenses in <button type="button" class="linkish" data-goto-lenses>My lenses</button> to pick them here with one tap.</p>`}
+      <input type="text" name="lensesOther" placeholder="${kit.length ? "Other lenses (comma separated)" : "Lenses (comma separated)"}" value="${esc(others.join(", "))}" aria-label="Other lenses">
+    </div>`;
+  }
+
   function updatePreview() {
     const f = $("#editorForm");
     const sim = f.filmSimulation.value;
@@ -351,13 +464,22 @@
     const data = new FormData(form);
     const r = {};
     FIELDS.forEach(f => {
-      if (!f.key) return;
+      if (!f.key || ["body", "otherCameras", "lenses"].includes(f.key)) return;
       const raw = (data.get(f.key) ?? "").toString().trim();
       if (raw === "") return;
       if (f.list) r[f.key] = raw.split(",").map(s => s.trim()).filter(Boolean);
       else if (f.type === "number") r[f.key] = Number(raw);
       else r[f.key] = raw;
     });
+    const list = v => (v ?? "").toString().split(",").map(x => x.trim()).filter(Boolean);
+    const cameras = [data.get("body"), ...list(data.get("otherCameras"))].filter(Boolean);
+    if (cameras.length) r.cameras = [...new Set(cameras)];
+    const lenses = [...data.getAll("lenses"), ...list(data.get("lensesOther"))];
+    if (lenses.length) r.lenses = [...new Set(lenses)];
+    // Sensor/processor that just repeat the body's defaults needn't be stored.
+    const b = findBody(r.cameras?.[0]);
+    if (b && r.sensor === b.sensor) delete r.sensor;
+    if (b && r.processor === b.processor) delete r.processor;
     return r;
   }
 
@@ -390,7 +512,7 @@
   }
 
   // ── Events ──────────────────────────────────────────────────
-  ["#search", "#filterSim", "#filterSensor", "#filterOrigin", "#sort"].forEach(s =>
+  ["#search", "#filterSim", "#filterSensor", "#filterBody", "#filterOrigin", "#sort"].forEach(s =>
     $(s).addEventListener("input", render));
   $("#filterSim").addEventListener("input", renderGuide);
 
@@ -450,6 +572,10 @@
   $("#newRecipeBtn").addEventListener("click", () => openEditor());
   $("#editorForm").addEventListener("input", e => {
     if (["filmSimulation", "whiteBalance", "iso"].includes(e.target.name)) updatePreview();
+    if (e.target.name === "body") {
+      const b = findBody(e.target.value), f = $("#editorForm");
+      if (b) { f.sensor.value = b.sensor; f.processor.value = b.processor || ""; }
+    }
   });
   $("#editorForm").addEventListener("submit", e => { e.preventDefault(); saveDraft(); });
   $("#copyCodeBtn").addEventListener("click", () => {
@@ -473,6 +599,46 @@
     toast("Draft deleted");
   });
 
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  $("#lensForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const t = $("#lensInput");
+    if (!t.value.trim()) return t.focus();
+    addLenses(t.value, $("#lensNote").value.trim());
+    t.value = ""; $("#lensNote").value = ""; t.focus();
+  });
+  $("#lensInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#lensForm").requestSubmit(); }
+  });
+  $("#lensList").addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    const d = t.dataset;
+    if (d.lensEdit) { state.editingLens = d.lensEdit; renderLenses(); $("[data-lens-name]").focus(); }
+    else if ("lensCancel" in d) { state.editingLens = null; renderLenses(); }
+    else if (d.lensSave) {
+      const li = t.closest("li");
+      renameLens(d.lensSave, li.querySelector("[data-lens-name]").value.trim(), li.querySelector("[data-lens-note]").value.trim());
+    } else if (d.lensRemove) {
+      if (!d.armed) { d.armed = "1"; t.textContent = "Click to confirm"; return; }
+      state.lenses = state.lenses.filter(l => l.id !== d.lensRemove);
+      saveLenses(); renderLenses(); toast("Lens removed");
+    } else if (d.lensRecipes) {
+      showView("recipes");
+      $("#search").value = d.lensRecipes; render();
+      $("#count").scrollIntoView({ block: "start" });
+    }
+  });
+  $("#lensList").addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.matches("[data-lens-name],[data-lens-note]")) e.target.closest("li").querySelector("[data-lens-save]").click();
+    if (e.key === "Escape" && state.editingLens) { e.preventDefault(); state.editingLens = null; renderLenses(); }
+  });
+  $("#copyLensesBtn").addEventListener("click", () =>
+    copy(state.lenses.map(l => l.note ? `${l.name} (${l.note})` : l.name).join("\n"), "Lens list copied"));
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-goto-lenses]")) { $("#editor").close(); showView("lenses"); $("#lensInput").focus(); }
+  });
+
   function openFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
     if (id && byId(id)) openDetail(id, { push: false });
@@ -482,5 +648,6 @@
   // ── Start ───────────────────────────────────────────────────
   buildFilters();
   render();
+  $("#lensCount").textContent = state.lenses.length || "";
   openFromHash();
 })();

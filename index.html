@@ -15,11 +15,16 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <span>Film Simulation Recipes</span>
       </a>
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" data-view="recipes" aria-current="page">Recipes</button>
+        <button type="button" data-view="lenses" aria-current="false">My lenses <span class="badge" id="lensCount"></span></button>
+      </nav>
       <button class="btn btn-primary" id="newRecipeBtn" type="button">+ New recipe</button>
     </div>
   </header>
 
   <main class="wrap">
+   <div id="viewRecipes">
     <section class="intro">
       <h1>Recipes for your camera</h1>
       <p>Settings I've made or used over the years. Open one, copy it into a custom slot on your camera and go shoot.</p>
@@ -36,6 +41,7 @@
     <section class="controls" aria-label="Search and filter">
       <input id="search" type="search" placeholder="Search by name, tag, mood…" aria-label="Search recipes">
       <select id="filterSim" aria-label="Filter by film simulation"><option value="">All film simulations</option></select>
+      <select id="filterBody" aria-label="Filter by camera body"><option value="">All camera bodies</option></select>
       <select id="filterSensor" aria-label="Filter by sensor"><option value="">All sensors</option></select>
       <select id="filterOrigin" aria-label="Filter by origin">
         <option value="">Originals &amp; adapted</option>
@@ -52,6 +58,22 @@
     <div class="tagbar" id="tagbar" aria-label="Tags"></div>
     <p class="count" id="count"></p>
     <section class="grid" id="grid" aria-live="polite"></section>
+   </div>
+
+   <div id="viewLenses" hidden>
+    <section class="intro">
+      <h1>My lenses</h1>
+      <p>Add the lenses you own. They're saved in this browser and appear as one-tap picks under <b>Lenses Used</b> when you log a recipe.</p>
+    </section>
+    <form class="lens-form" id="lensForm">
+      <label>Lens<textarea id="lensInput" rows="1" placeholder="e.g. XF 23mm f/2 R WR" autocomplete="off"></textarea></label>
+      <label>Note (optional)<input id="lensNote" placeholder="e.g. everyday street lens" autocomplete="off"></label>
+      <button class="btn btn-primary" type="submit">Add lens</button>
+    </form>
+    <p class="lens-hint">Adding several? Paste them one per line, or separate them with semicolons.</p>
+    <div class="lens-head"><h2>Your kit</h2><button type="button" class="btn" id="copyLensesBtn" hidden>Copy list</button></div>
+    <ul class="lens-list" id="lensList"></ul>
+   </div>
   </main>
 
   <footer class="site-footer wrap">
@@ -84,6 +106,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="cameras.js"></script>
   <script src="filmbox.js"></script>
   <script src="recipes.js"></script>
   <script src="app.js"></script>

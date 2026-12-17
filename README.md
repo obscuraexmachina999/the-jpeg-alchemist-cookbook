@@ -12,6 +12,8 @@ No build step and no dependencies. It's plain HTML, CSS and JavaScript.
 - **Recipe page** with every setting laid out like the camera menu
 - **Copy settings** as plain text (for notes or a message) and **copy a direct link** to any recipe
 - **Favourites** saved in the visitor's browser
+- **Camera bodies**: every Fujifilm body with in-camera film simulations, grouped by sensor, with its processor (see `cameras.js`). Picking a body fills in the sensor and processor, and visitors can filter recipes by body or sensor
+- **My lenses** tab: each visitor keeps a list of the lenses they own (saved in their browser). Those lenses show up as one-tap picks under "Lenses Used" in the recipe form, and each lens links to the recipes that use it
 - **New recipe** form: visitors can draft their own recipes or tweak one of yours ("Use as starting point"). Drafts stay in their browser.
 
 ## The recipe template
@@ -60,6 +62,10 @@ Only `name` and `filmSimulation` are required. Leave out any setting a recipe do
 **Recipes you got from someone else:** set `origin: "adapted"` and put their name in `credit` (and a link in `creditUrl` if you have one). The site shows "Recipe by …" on those.
 
 **Sample photos:** put images in the `images/` folder and set `image: "images/your-photo.jpg"` on the recipe.
+
+## Camera bodies
+
+`cameras.js` lists every body by sensor, newest first, with its processor. When Fujifilm releases a new camera, add it to the right sensor as `["Model", "Processor"]`.
 
 ## Viewing it
 

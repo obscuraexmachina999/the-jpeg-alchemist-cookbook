@@ -4,7 +4,9 @@
  * ─────────────────────────────────────────────────────────────
  *  Add one object per recipe. Only `name` and `filmSimulation`
  *  are required; leave out any setting you don't use.
- *  All values should be based on camera body (put it in `cameras`).
+ *  All values should be based on camera body (put it in `cameras`,
+ *  first body first). Sensor and processor are filled in automatically
+ *  for any body listed in cameras.js; you can leave them out.
  *
  *  Template fields, in order:
  *    name                 Recipe Name
@@ -73,7 +75,7 @@ window.RECIPES = [
     name: "Night Tram",
     author: "You",
     origin: "original",
-    sensor: "X-Trans V",
+    sensor: "X-Trans V HR",
     cameras: ["X-T5", "X100VI"],
     filmSimulation: "Eterna",
     grainEffect: "Strong",
