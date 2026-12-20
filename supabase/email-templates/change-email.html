@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Confirm your new email address</title>
+</head>
+<body style="margin:0;padding:0;background:#15122b;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#15122b;">
+  <tr><td align="center" style="padding:32px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#1e1a3a;border:1px solid #3a3366;border-radius:14px;">
+      <tr><td style="padding:28px 32px 8px;border-bottom:3px solid #e6c98a;">
+        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#e6c98a;">JPEG Alchemist CookBook</p>
+      </td></tr>
+      <tr><td style="padding:24px 32px 8px;font-family:Georgia,'Times New Roman',serif;color:#efe9da;">
+        <h1 style="margin:0 0 16px;font-size:24px;font-weight:normal;color:#f3e6c4;">Confirm your new email address</h1>
+        <p style="margin:0 0 24px;font-size:16px;line-height:1.55;">You asked to change your CookBook account's email from <b>{{ .Email }}</b> to <b>{{ .NewEmail }}</b>. Tap the button to confirm the change.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:8px;background:#e6c98a;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#1b1436;text-decoration:none;border-radius:8px;">Confirm the change</a>
+        </td></tr></table>
+        <p style="margin:24px 0 8px;font-size:14px;line-height:1.5;color:#b9b1cf;">If the button doesn't work, copy this link into your browser:</p>
+        <p style="margin:0 0 24px;font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#e6c98a;">{{ .ConfirmationURL }}</a></p>
+        <p style="margin:0 0 24px;font-size:14px;line-height:1.5;color:#b9b1cf;">If you didn't ask for this, don't use the link. Sign in and change your password, or contact us through the About page on the site.</p>
+      </td></tr>
+      <tr><td style="padding:16px 32px 24px;border-top:1px solid #3a3366;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#8f88a8;">
+        Sent by the JPEG Alchemist CookBook, free film simulation recipes for Fujifilm X Series cameras.<br>
+        <a href="{{ .SiteURL }}" style="color:#e6c98a;">Visit the CookBook</a>. This is an automated message, so replies aren't read.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>
