@@ -1,0 +1,7 @@
+# Supabase CLI state (project link) — never commit
+supabase/.temp/
+supabase/.branches/
+# Backups are encrypted, but still never belong in the repository
+*.enc
+backups/
+jacb-backup-*/
