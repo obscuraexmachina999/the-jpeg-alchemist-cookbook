@@ -100,7 +100,12 @@ window.Community = (() => {
   async function acceptTerms(version) { must(await sb.rpc("accept_terms", { p_version: version })); }
 
   // ── Media ─────────────────────────────────────────────────────
-  const mediaUrl = path => !path ? "" : /^https?:/.test(path) ? path : sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  // Only files in this project's media bucket, under a member's own folder. Anything else
+  // (outside servers, odd paths) is ignored, so profiles and posts can't load third-party images.
+  const MEDIA_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(avatar|banner|feed|recipes)\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
+  const mediaUrl = path => typeof path !== "string" ? ""
+    : cfg.demo && /^(seed:|data:image\/)/.test(path) ? sb.storage.from("media").getPublicUrl(path).data.publicUrl
+    : MEDIA_PATH.test(path) ? sb.storage.from("media").getPublicUrl(path).data.publicUrl : "";
   const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   async function upload(fileOrBlob, folder, max = 2048) {
     if (!session) throw new Error("Please sign in first.");

@@ -615,15 +615,16 @@
     const para = t => t ? `<p class="prose">${esc(t)}</p>` : "";
     const ul = (items, cls = "") => (items || []).length ? `<ul class="${cls}">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
     const chips = items => (items || []).length ? `<div class="card-tags">${items.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>` : "";
-    const stars = n => `<span class="stars" aria-label="${n} out of 5">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>`;
-    const starTable = rowsIn => `<div class="star-grid">${rowsIn.map(([k, n]) => `<div><span>${esc(k)}</span>${stars(n)}</div>`).join("")}</div>`;
+    const stars = v => { const n = Math.max(0, Math.min(5, Math.round(Number(v)) || 0));
+      return `<span class="stars" aria-label="${n} out of 5">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>`; };
+    const starTable = rowsIn => !Array.isArray(rowsIn) ? "" : `<div class="star-grid">${rowsIn.filter(Array.isArray).map(([k, n]) => `<div><span>${esc(k)}</span>${stars(n)}</div>`).join("")}</div>`;
     const listBlock = o => o ? `<p>${esc(o.intro)}</p>${ul(o.points)}${o.outro ? `<p>${esc(o.outro)}</p>` : ""}` : "";
     const guideId = r.guide || SIM_GUIDE[r.filmSimulation];
     const character = [["Color", r.palette], ["Contrast", r.contrast], ["Character", r.character]].filter(([, v]) => (v || []).length);
     const profile = r.profile ? Object.entries(r.profile) : [];
     const credit = r.community ? `Shared by <a href="#u/${esc(r.community.username)}">${esc(r.community.name)}</a>`
       : r.origin === "adapted" && r.credit
-      ? `Recipe by ${r.creditUrl ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener">${esc(r.credit)}</a>` : esc(r.credit)}`
+      ? `Recipe by ${/^https?:\/\/[^\s"'<>]+$/i.test(r.creditUrl || "") ? `<a href="${esc(r.creditUrl)}" target="_blank" rel="noopener nofollow">${esc(r.credit)}</a>` : esc(r.credit)}`
       : r.author ? `By ${esc(r.author)}` : "";
 
     $("#detailBody").innerHTML = `

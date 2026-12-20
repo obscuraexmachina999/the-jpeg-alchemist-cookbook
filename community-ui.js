@@ -171,8 +171,40 @@
   const MEDIA_PREFIX = String((window.CB_CONFIG || {}).supabaseUrl || "").replace(/\/$/, "") + "/storage/v1/object/public/media/";
   const safeImg = u => typeof u === "string" && ((MEDIA_PREFIX.startsWith("https://") && u.startsWith(MEDIA_PREFIX))
     || (demo && /^data:image\/(jpeg|png|webp);base64,/.test(u)));
+  // Keep only known recipe fields, in the shape the recipe page expects. The
+  // database validates new shares too; this also covers anything saved earlier.
+  const TEXT_KEYS = ["id", "name", "filmSimulation", "tagline", "guide", "whiteBalance", "dynamicRange", "iso", "exposureCompensation",
+    "bestFor", "adjustments", "notes", "origin", "avoidNote", "grainEffect", "grainSize", "colorChromeEffect", "colorChromeFxBlue",
+    "fallback", "sensor", "processor", "monochromaticColor", "dRangePriority", "credit", "creditUrl", "lensNote"];
+  const LIST_KEYS = ["cameras", "lenses", "tags", "palette", "contrast", "goodFor", "strengths", "avoid", "character", "seeAlso"];
+  const NUM_KEYS = { wbShiftRed: [-9, 9], wbShiftBlue: [-9, 9], highlight: [-2, 4], shadow: [-2, 4], color: [-4, 4],
+    sharpness: [-4, 4], clarity: [-5, 5], noiseReduction: [-4, 4] };
+  const str = v => typeof v === "string" ? v.slice(0, 2000) : undefined;
+  const strList = v => Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, 30).map(x => x.slice(0, 200)) : undefined;
+  const listBlock = v => v && typeof v === "object" && !Array.isArray(v)
+    ? { intro: str(v.intro) || "", points: strList(v.points) || [], outro: str(v.outro) || "" } : undefined;
+  function cleanRecipe(r) {
+    const out = {};
+    if (!r || typeof r !== "object") return out;
+    TEXT_KEYS.forEach(k => { if (str(r[k]) !== undefined) out[k] = str(r[k]); });
+    LIST_KEYS.forEach(k => { if (strList(r[k])) out[k] = strList(r[k]); });
+    Object.entries(NUM_KEYS).forEach(([k, [lo, hi]]) => { if (typeof r[k] === "number" && r[k] >= lo && r[k] <= hi) out[k] = r[k]; });
+    ["lighting", "ratings"].forEach(k => {
+      if (Array.isArray(r[k])) out[k] = r[k].filter(p => Array.isArray(p) && typeof p[0] === "string" && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= 5)
+        .slice(0, 20).map(([a, n]) => [a.slice(0, 60), n]);
+    });
+    ["compare", "howto"].forEach(k => { if (listBlock(r[k])) out[k] = listBlock(r[k]); });
+    if (r.profile && typeof r.profile === "object" && !Array.isArray(r.profile))
+      out.profile = Object.fromEntries(Object.entries(r.profile).filter(([, v]) => typeof v === "string" || typeof v === "number").slice(0, 20));
+    if (Array.isArray(r.story))
+      out.story = r.story.filter(b => b && (["p", "h", "quote", "tip"].includes(b.t) && typeof b.x === "string"
+        || b.t === "ul" && strList(b.items))).map(b => b.t === "ul" ? { t: "ul", items: strList(b.items) } : { t: b.t, x: b.x.slice(0, 4000) });
+    if (out.creditUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(out.creditUrl)) delete out.creditUrl;
+    out.image = r.image; out.photos = Array.isArray(r.photos) ? r.photos : [];
+    return out;
+  }
   function toRecipe(row) {
-    const r = row.recipe || {};
+    const r = cleanRecipe(row.recipe);
     const imgs = [r.image, ...(r.photos || [])].filter(safeImg);
     const out = { ...r, id: `c-${row.id}`, name: row.name, filmSimulation: row.film_simulation || r.filmSimulation,
       collection: "Community", origin: "community", image: imgs[0], photos: imgs.slice(1),

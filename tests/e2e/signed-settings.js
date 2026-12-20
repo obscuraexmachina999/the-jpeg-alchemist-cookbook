@@ -1,0 +1,37 @@
+const { chromium } = require('playwright');
+const S = (process.env.SHOTS || require('os').tmpdir()) + '/';
+const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + m); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.route('**/config.js', r => r.fulfill({ contentType: 'application/javascript', body: 'window.CB_CONFIG = { supabaseUrl: "", supabaseAnonKey: "", siteUrl: "", demo: false };' }));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto((process.env.BASE || 'http://localhost:8765/')); await p.waitForTimeout(600);
+  await p.click('#newRecipeBtn'); await p.waitForTimeout(400);
+  ok(await p.locator('#editorForm input[type=number]').count() === 0, 'no number boxes left');
+  const hl = await p.$$eval('#editorForm [name=highlight] option', o => o.map(x => x.textContent));
+  ok(hl.join(' ') === '— −2 −1.5 −1 −0.5 0 +0.5 +1 +1.5 +2 +2.5 +3 +3.5 +4', 'highlight options: ' + hl.join(' '));
+  const wb = await p.$$eval('#editorForm [name=wbShiftRed] option', o => o.map(x => x.textContent));
+  ok(wb.length === 20 && wb[1] === '−9' && wb[19] === '+9', 'WB shift −9 to +9');
+  await p.fill('#editorForm [name=name]', 'Signs test');
+  await p.selectOption('#editorForm [name=highlight]', '-1.5');
+  await p.selectOption('#editorForm [name=shadow]', '0');
+  await p.selectOption('#editorForm [name=color]', '3');
+  await p.selectOption('#editorForm [name=wbShiftBlue]', '-5');
+  await p.screenshot({ path: S + 'nums.png' });
+  await p.click('#editorForm [type=submit]'); await p.waitForTimeout(500);
+  const d = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:drafts')).find(x => x.name === 'Signs test'));
+  ok(d.highlight === -1.5 && d.shadow === 0 && d.color === 3 && d.wbShiftBlue === -5 && d.sharpness === undefined, 'saved values: ' + JSON.stringify([d.highlight, d.shadow, d.color, d.wbShiftBlue, d.sharpness]));
+  console.log('detail open', await p.evaluate(() => document.querySelector('#detail').open), await p.evaluate(() => location.hash));
+  await p.evaluate(() => CookBook.openDetail(JSON.parse(localStorage.getItem('fsr:drafts')).find(x => x.name === 'Signs test').id)); await p.waitForTimeout(400);
+  const page = await p.textContent('#detail');
+  ok(page.includes('−1.5') && page.includes('+3'), 'recipe page shows signs');
+  // edit an existing built-in recipe as a copy: values preselected
+  await p.evaluate(() => { const r = CookBook.all().find(x => typeof x.highlight === 'number' && x.highlight < 0 && !x.draft); window._r = r; CookBook.openDetail(r.id); });
+  await p.waitForTimeout(400);
+  const want = await p.evaluate(() => String(window._r.highlight));
+  await p.click('#detail [data-duplicate]'); await p.waitForTimeout(400);
+  ok(await p.inputValue('#editorForm [name=highlight]') === want, 'existing negative value preselected: ' + want);
+  ok(!errs.length, 'no errors ' + errs.join('|'));
+  await b.close(); console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASSED');
+})();
