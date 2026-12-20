@@ -118,17 +118,19 @@ The site works without any of this. Community features need a free [Supabase](ht
 **For real:**
 
 1. Create a project at supabase.com.
-2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket, and already includes every file in `supabase/migrations/`. **On a project that is already live, don't rerun the whole schema:** apply only the migrations it hasn't had yet, in filename order, and try them on a staging copy first. See `supabase/migrations/README.md`.
+2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket, and already includes every file in `supabase/migrations/`. **On a project that is already live, don't rerun the whole schema:** apply only the migrations it hasn't had yet, in the order given in `supabase/migrations/README.md` (not quite filename order), and try them on a staging copy first. See `supabase/migrations/README.md`.
 3. **Authentication → URL Configuration**: set **Site URL** to your site's address (e.g. `https://yourname.github.io/the-jpeg-alchemist-cookbook/`) and add the same address under **Redirect URLs**.
 4. **Authentication → Providers → Email**: keep **Confirm email** on, and set up a custom email sender before inviting anyone outside the Supabase team. Without one, Supabase only delivers sign-up and reset emails to team members. The steps and branded email templates are in `supabase/EMAIL-SETUP.md`.
 5. **Project Settings → API Keys**: copy the **Project URL** and the **publishable** key (`sb_publishable_…`) into `config.js` (and `siteUrl` too). Supabase supports legacy `anon` keys only until the end of 2026; both kinds work side by side until then. Never use a secret or `service_role` key here.
-6. **Deploy the photo upload function.** Photos go through a small Edge Function that checks the file and removes hidden metadata (location, camera serial and so on) before storing it. With the [Supabase CLI](https://supabase.com/docs/guides/cli):
+6. **Deploy the photo functions.** Three small Edge Functions handle photos: `media-upload` checks each file, removes hidden metadata (location, camera serial and so on) and enforces upload quotas before storing it; `media-sign` hands out 15-minute links to the photos the visitor may see; `media-janitor` is an owner-only tool that reports orphaned files and never deletes anything. With the [Supabase CLI](https://supabase.com/docs/guides/cli):
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase secrets set ALLOWED_ORIGINS=https://yourname.github.io
-   supabase functions deploy media-upload --no-verify-jwt
+   supabase functions deploy media-upload
+   supabase functions deploy media-sign
+   supabase functions deploy media-janitor
    ```
-   Photos are private: the site shows them through short-lived signed links, and a hidden post's photos can't be fetched by visitors. Change the project URL in `connect-src` in `index.html`'s Content Security Policy to your own.
+   `supabase/config.toml` keeps JWT verification off for all three (they check the caller themselves), so no extra flag is needed. Photos are private: the site shows them through short-lived signed links, and a hidden post's photos can't be fetched by visitors. Change the project URL in `connect-src` in `index.html`'s Content Security Policy to your own.
 7. Sign up on your site, then make yourself an admin. In the SQL Editor run:
    `update public.profiles set is_admin = true where username = 'yourname';`
    Admins can pin, lock and hide posts, suspend accounts and work through reports in the Account tab.

@@ -21,11 +21,12 @@ Tests: 16 `media:` database checks in `tests/db`, plus the browser suite
 Differences from the plan below:
 - A banned member's current avatar, banner and unhidden posts stay visible,
   because banning doesn't hide content.
-- Signed URLs already issued stay valid until they expire. The site's own
-  links last 1 hour, but the expiry is chosen by whoever signs. At `e6bfd45`
-  any viewer can sign a visible file for any lifetime. Plan 1 in
-  `docs/MEDIA-HARDENING-PLANS.md` moves signing to the server with a fixed
-  cap; it's a production blocker.
+- Signed URLs already issued stay valid until they expire. Since migration
+  `202612220001_media_hardening.sql`, only the `media-sign` Edge Function can
+  sign `media` files, always for 15 minutes; the browser can't sign them
+  directly at any role (plan 1 in `docs/MEDIA-HARDENING-PLANS.md`). At
+  `e6bfd45` any viewer could sign a visible file for any lifetime. The fix
+  counts as done only once checklist rows C13 and C14 pass on staging.
 - `img-src https:` in the CSP isn't tightened yet.
 
 The original requirement follows.

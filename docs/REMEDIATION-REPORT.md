@@ -204,7 +204,9 @@ Browser test changes needed by the Codex design:
 - That a CSP set with a `<meta>` tag behaves the same in Safari and Firefox.
   Only Chromium was tested, and phone sizes were emulated, not real devices.
 - That Resend's free plan covers launch. As understood: 3,000 emails a month
-  and 100 a day. Confirm on Resend's pricing page.
+  and 100 a day. Confirm on Resend's pricing page. (Update: the free tier now
+  supports three verified domains, enough for a separate staging subdomain;
+  see `supabase/EMAIL-SETUP.md`.)
 - ~~That the GitHub Actions workflow passes on GitHub.~~ Confirmed: "Validate"
   passed on `8458155`. The new `upload-gateway` job is unproven until this
   push runs.
@@ -281,11 +283,13 @@ All of the above are covered by `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
    documentation review; the original text said "up to an hour".)* Links the
    site makes last 1 hour, but anyone who can see a file can sign their own
    link with any lifetime, and it survives hiding. Production blocker. Fix:
-   plan 1 in `docs/MEDIA-HARDENING-PLANS.md`.
+   plan 1 in `docs/MEDIA-HARDENING-PLANS.md`. **Fixed in code in section 12;
+   pending staging rows C13–C14.**
 4. **No upload rate limit in the gateway.** Posting rate limits apply to posts,
    not to raw uploads. Supabase's function limits apply. Uploads that are never
    posted stay private and count against the owner's storage. A clean-up job
-   for orphans is future work.
+   for orphans is future work. **Quotas and a report-only janitor added in
+   section 12.**
 5. **Banned members' content** stays visible (current avatar, banner, unhidden
    posts). Moderators hide content separately. This differs from the original
    requirement, which suggested hiding banned profiles' images.
@@ -345,3 +349,106 @@ Supabase connector.
   live key switch before the end of 2026. It's independent of this release.
 
 Both lists are in `docs/MEDIA-HARDENING-PLANS.md`.
+
+## 12. Final pre-staging remediation round (baseline `ced3ac7`)
+
+Built on `claude/pre-production` from the approved plans in
+`docs/MEDIA-HARDENING-PLANS.md`. **Nothing was deployed.** The live database,
+Storage, Auth settings and `main` were not touched. No money was spent. The
+only production contact was read-only (the project's plan, version and its
+public publishable key, through the Supabase connector).
+
+### What was built
+
+| Request | What | Files |
+|---|---|---|
+| 1. 15-minute signed URLs, no direct signing | The `media` read policy now excludes Storage's sign operations (`storage.allow_any_operation(['storage.object.sign','storage.object.sign_many','storage.object.sign_upload_url'])`), so no browser can sign at any role (visitor, member, owner, admin). The new `media-sign` function checks visibility **as the caller** with `media_visible_many()` (≤ 100 paths), then signs with the secret key for exactly 900 seconds. The site re-signs 3 minutes before expiry and only accepts links on its own project's `…/object/sign/media/` prefix. Listing, reading and deleting are unchanged. | `supabase/migrations/202612220001_media_hardening.sql`, `supabase/functions/media-sign/`, `community.js`, `demo-backend.js` |
+| 2. Atomic upload quotas | `media_reserve_upload()` takes a transaction-scoped advisory lock, then checks 30 an hour, 150 a day, 50 MB per account and 900 MB per project (stored plus pending), and records a reservation. `media-upload` reserves **before** storing (429 with `Retry-After`, or 507), commits after, and releases on a storage failure. A failed quota check refuses the upload (fails closed). Pending reservations expire after 15 minutes. | migration, `supabase/functions/media-upload/handler.mjs` |
+| 3. Orphans and quarantine, report-only | `media_orphans()` (24-hour grace by default, never under 1 hour) and `media_not_public()`, service-role only. The `media-janitor` function needs the secret key, refuses browser calls, and defaults to `report`. `quarantine` moves only an explicit list of paths, each re-checked against a fresh report, into the private `media-quarantine` bucket; `restore` moves them back. **There is no delete mode.** Account deletion also clears the member's quarantined files. | migration, `supabase/functions/media-janitor/`, `community.js` |
+| 4. Backups, checksums, restore tests, rollback | `tools/backup/jacb-backup.mjs`: encrypted media backup of both buckets (AES-256-GCM, scrypt key, authenticated header; the file list is encrypted too), `SHA256SUMS`, `verify` (checksums, full decryption, optional comparison with the live bucket), `media-restore` that never overwrites, and a 30-day `prune` (dry run by default). `db-backup.sh` / `db-restore.sh` wrap `supabase db dump` and `psql` with the same encryption and checksums. Both tools refuse to restore a production backup into any other project, and need an extra confirmation variable to restore into production. Tier-3 rollback scripts in `supabase/rollback/` refuse to make media public while any visitor-invisible file remains. | `tools/backup/`, `supabase/rollback/`, `tests/backup/db-drill.sh` |
+| 5. Staging isolation | The functions refuse to start without `ALLOWED_ORIGINS`, with a wildcard, with a non-https origin (except localhost), or with an environment crossover (the live project accepting anything but the live origin, or staging listing it). `tools/check-config.mjs` checks the site's key (no secret or `service_role` keys, key matches project), CSP, project, site address, demo flag and `noindex`, and CI runs it on every push (`config-guard`). `tools/make-staging.mjs` builds a staging copy in a new folder and refuses the live project, the live origin and secret keys. `.gitignore` covers backups and CLI state. | `supabase/functions/_shared/config.mjs`, `tools/`, `.github/workflows/validate.yml` |
+| 6. Pin and persist function config | All three functions import `npm:@supabase/supabase-js@2.120.1`. `supabase/config.toml` stores `verify_jwt = false` for each, so no deploy flag is needed. Each still authenticates and authorizes in its own code. | `supabase/functions/*/index.ts`, `supabase/config.toml` |
+| 7. PostgreSQL 17 | Local PostgreSQL 17.12 server; CI job on the `postgres:17` image with PGDG client 17. | `tests/db/run.sh`, workflow |
+| 9. Publishable-key migration | A one-commit patch for `main`, changing `config.js` only. **Not applied, not pushed as a branch, not deployed.** | `docs/changes/publishable-key/` |
+
+**Correction found during this round: rollout order.** The new functions
+call `media_visible_many()` and `media_reserve_upload()`, so migration
+`202612220001` must run **before** the functions and the new site, and so
+before `202612210002`, although its filename sorts later. It's additive for
+the site on `main`, which shows photos by public URL and never signs. The
+staging guide, the migrations README and the migration header now say so, and
+`tests/db/run.sh` now also builds a database in that rollout order and checks
+it ends identical to a fresh install.
+
+**Correction: staging hosting.** A second repository in the same GitHub
+account is served from the live origin `https://obscuraexmachina999.github.io`,
+sharing saved sessions and data. Staging now uses a free GitHub organization
+or localhost; the tools refuse the live origin.
+
+**Email.** Resend's free tier now supports three verified domains, so staging
+can send from its own verified subdomain at no cost. Updated in
+`docs/MEDIA-HARDENING-PLANS.md` (I10), `supabase/EMAIL-SETUP.md` and the
+staging guide.
+
+### Test results (2026-12-20, this branch)
+
+| Suite | Result |
+|---|---|
+| Unit (`node --test tests/*.test.js`) | **58/58 pass** (new: quota handling in the gateway, shared function config, backup tools, config guard and staging builder, the publishable-key patch) |
+| Edge Functions (`tests/functions/run.sh`, Deno 2.9) | **47/47 pass**. All three real `index.ts` files against a fake Supabase server, plus five refuse-to-start configurations. `deno check` passes on all three. |
+| Database (`tests/db/run.sh`, **PostgreSQL 17.12**) | **0 failures, 262 checks** on each of fresh install, upgrade in filename order, and the rollout order. All three end with identical policies, functions and constraints. Also 0 failures on PostgreSQL 16. New checks: signing refused for every role (single and batch), other operations unchanged, `media_visible_many`, quarantine privacy, grants, every quota limit, **40 concurrent reservations → exactly 30 accepted**, orphan and not-public reports, and the three rollback scripts. |
+| Restore drill (`tests/backup/db-drill.sh`, PostgreSQL 17) | **All pass**: no readable data in the encrypted dump, tamper refused, checksum verified, restore into an empty database identical (16 tables, row counts, content checksums, policies, functions). |
+| Browser (`tests/e2e/run.sh`, Chromium, desktop and phone) | **All 9 suites pass**: community 52, gear 38, camera-pickers 6, signed-settings 7, likes 13, admin-tools 13, security 28, accounts 34, media-privacy 50 (new: direct 10-year signing refused for visitor, owner and admin; lifetime fixed at 900 s; batched signing). |
+| Config guard | `node tools/check-config.mjs --expect production`: OK on this branch. |
+| CI | See the commit's GitHub Actions run (jobs `unit`, `upload-gateway`, `config-guard`, `database`). |
+
+### Verified vs assumed (this round)
+
+**Verified here:** everything above, against the storage stub (with
+Storage's operation helpers copied verbatim from supabase/storage), fake HTTP
+servers for Supabase, and the demo backend.
+
+**Assumed, to confirm on staging** (checklist rows in brackets):
+- That hosted Storage sets the operation name (`storage.object.sign`, …)
+  that the policy checks, so direct signing is refused (C14). **If any role
+  can still sign directly, P2 is not fixed: stop.**
+- That `storage.objects.metadata->>'size'` holds the byte size the quotas
+  sum (B13).
+- That `SUPABASE_URL` inside the Edge runtime equals the public project URL,
+  which the site's signed-link prefix check relies on (C1, C13).
+- That Storage's move endpoint works across buckets for the janitor (E3, E4).
+- That `supabase db dump` on the hosted project captures every schema the
+  restore needs (E1).
+- That the functions accept the new publishable/secret keys with
+  `verify_jwt = false` (B1, C1, D3).
+
+### Risks and limits
+
+1. **Visitors can drive `media-sign` calls.** It signs only what the caller
+   may see, at most 100 paths a request; Supabase's invocation limits apply.
+   Watch the function's usage on the free plan.
+2. **Links already issued** still work until they expire: at most 15 minutes
+   now, instead of any lifetime.
+3. **Quota overshoot is zero** under concurrency in the database tests. A file
+   deleted by its owner frees its bytes immediately. Direct uploads during a
+   tier-3 rollback with uploads reopened would bypass the quota.
+4. **Purging is manual.** Nothing deletes media automatically; deleting from
+   `media-quarantine` is a dashboard step after a backup.
+5. **The backup passphrase is the only key.** If it's lost, the backups can't
+   be read. Store it in a password manager, separately from the backups.
+6. **Rollout order** (above) is easy to get wrong because filenames don't
+   match it. It's stated in four places and tested.
+7. **Legacy key deadline (P1)** still stands. The fix is prepared in
+   `docs/changes/publishable-key/` and needs its own approval.
+
+### Still for you
+
+- Independent review of this commit.
+- Staging prerequisites S3–S9 and S12 in `docs/MEDIA-HARDENING-PLANS.md`:
+  - the second free Supabase project;
+  - a free GitHub organization (or localhost) for the staging site;
+  - Supabase CLI and Docker;
+  - keys;
+  - the email decision (a Resend staging subdomain is now free);
+  - test identities.
+- The separate decision on the publishable-key patch, before the end of 2026.

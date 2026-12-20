@@ -38,6 +38,16 @@ production, so public sign-up can't work until this is set up.
 - Also add a DMARC record (TXT on `_dmarc.<domain>`), starting with
   `v=DMARC1; p=none; rua=mailto:<an address you read>`.
 
+### Staging: a separate sending subdomain (free)
+Resend's free tier supports **three verified domains**, so staging can have its
+own, for example `staging.<domain>`, verified the same way as above. Give it
+its own sending key limited to that domain, use it only in the **staging**
+Supabase project, and prefix the staging subjects with `[STAGING]`. Production
+keeps `mail.<domain>`. This keeps staging mail from affecting production's
+sending reputation and makes a mix-up visible. It still needs a domain you
+own: don't buy one just for this. Other options are in row I10 of
+`docs/MEDIA-HARDENING-PLANS.md`.
+
 ### 2. Create a sending key
 - Resend → API Keys → Create, with **Sending access** only, limited to that domain.
 - Paste it straight into Supabase in the next step. Never put it in `config.js`,

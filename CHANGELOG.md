@@ -3,11 +3,46 @@
 ## Pre-production (branch `claude/pre-production`, not yet merged or deployed)
 
 Includes the independent Codex remediation (phases 1 and 2), reconciled with
-the earlier hardening, and private media with server-side metadata removal.
-Before merging, the four files in `supabase/migrations/` and the `media-upload`
-Edge Function need rolling out in the order given in
-`docs/STAGING-DEPLOYMENT.md`, staging first. Then work through
-`docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+the earlier hardening, private media with server-side metadata removal, and
+the final pre-staging hardening. Before merging, the five files in
+`supabase/migrations/` and the three Edge Functions need rolling out in the
+order given in `docs/STAGING-DEPLOYMENT.md` (not filename order), staging
+first. Then work through `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+
+### Final pre-staging remediation (baseline `ced3ac7`)
+- **Photo links last 15 minutes, set by the server.** Browsers can no longer
+  sign photo links themselves, at any role. A new `media-sign` function checks
+  what the visitor may see and signs for exactly 15 minutes. The site refreshes
+  links before they expire.
+- **Upload quotas:** 30 photos an hour, 150 a day, 50 MB per account, and a
+  900 MB ceiling for the whole project. They're checked atomically on the
+  server, so parallel uploads can't get past them. Over the limit, the upload
+  is refused with a clear message and nothing is stored.
+- **Orphaned photos are reported, never deleted automatically.** A new
+  owner-only `media-janitor` function reports them, and can move named files
+  into a private `media-quarantine` bucket and back. Deleting an account also
+  clears its quarantined files.
+- **Encrypted backups:** `tools/backup/` makes encrypted, checksummed backups
+  of the database and of photos, verifies them, and restores without
+  overwriting. A production backup can never be restored into staging.
+  Restore drill on PostgreSQL 17 in `tests/backup/db-drill.sh`.
+- **Privacy-preserving rollback scripts** in `supabase/rollback/`: making
+  photos public again is refused while any hidden or unused photo remains.
+- **Staging isolation:** the functions refuse to start with missing, wildcard
+  or cross-environment origins. `tools/check-config.mjs` (run in CI as
+  `config-guard`) and `tools/make-staging.mjs` keep staging and production
+  configuration apart. Staging must use a different origin from the live
+  site (a free GitHub organization, or localhost).
+- Edge Functions pin `@supabase/supabase-js` 2.120.1. `supabase/config.toml`
+  keeps JWT verification off; each function checks the caller itself.
+- Database tests now run on PostgreSQL 17 (as live), locally and in a new CI
+  job, including the documented rollout order.
+- **Prepared, not applied:** the live switch to the publishable API key, as a
+  separate patch in `docs/changes/publishable-key/`.
+- Docs: Resend's free tier now supports three verified domains, so staging
+  can have its own sending subdomain. The remediation report (section 12),
+  staging guide, checklist (new rows C13–C15, B11–B14, E1–E4, I-1 to I-9),
+  plans and READMEs are updated.
 
 ### Documentation review of `e6bfd45` (docs only)
 - New `docs/MEDIA-HARDENING-PLANS.md`:

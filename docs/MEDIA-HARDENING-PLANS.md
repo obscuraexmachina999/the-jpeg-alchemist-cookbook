@@ -2,11 +2,19 @@
 
 - **Scope:** the four items raised in the documentation review of release
   candidate `e6bfd45`.
-- **Status:** plans only. No code, schema or infrastructure has changed. The
-  feature freeze applies, and each plan needs your approval before it's built.
+- **Status (updated in the final pre-staging round):** plans 1–4 are **built
+  and tested locally** on `claude/pre-production` (migration
+  `202612220001_media_hardening.sql`, the `media-sign` and `media-janitor`
+  functions, quotas in `media-upload`, `tools/backup/`, `supabase/rollback/`,
+  `tools/check-config.mjs` and `tools/make-staging.mjs`). Nothing is deployed.
+  Each still needs its staging rows to pass. See section 12 of
+  `docs/REMEDIATION-REPORT.md` for what was built and what is still assumed.
+  The plan text below is kept as approved; notes marked **Built:** say where
+  the code differs.
 - **Facts these plans rely on (checked 2026-12-20):**
   - The live project `fhmbhxqaiqarkytpuxgt` is on the **free plan** and runs
-    **Postgres 17**. The local test database is Postgres 16.
+    **Postgres 17**. The local test database is now Postgres 17 as well, and
+    CI runs a PostgreSQL 17 job.
   - The organisation has one project, so a second free project is available
     for staging.
   - Supabase Storage source (`src/http/routes/operations.ts`) names the
@@ -252,6 +260,12 @@ determined visitor. The docs are corrected in this commit. The fix is below.
 The tier-3 quarantine script needs building, with a dry-run mode, and it must
 be rehearsed on staging.
 
+**Built:** the dry run is `media-janitor` mode `report-not-public`; the move
+is mode `quarantine` with `"reason": "not-public"` and an explicit list of
+paths; the switch is `supabase/rollback/tier3-make-media-public.sql`, which
+refuses while any visitor-invisible file remains. The database suite runs all
+three rollback scripts.
+
 ### Tests
 
 - **Database:** a check that after tier-3 quarantine, nothing left in `media`
@@ -280,13 +294,13 @@ production, and production data never reaches staging.
 | I1 | Separate Supabase project | A second **free** project in the same organisation. A different project ref, keys, database password and JWT secret. |
 | I2 | No production data | Build staging from the **schema only**, then add synthetic test accounts. Either a schema-only dump of production (`supabase db dump`, no `--data-only`), which also captures live-only objects such as `rls_auto_enable()` (preferred), or `main`'s `schema.sql` (your decision). Never restore a production data dump into staging. |
 | I3 | Separate keys | Staging uses only staging's publishable and secret keys. Production keys never appear in the staging site, CLI session or shell history. Use `supabase link` per project, and check `supabase projects list` before every command. |
-| I4 | Separate site | A separate **public** GitHub repository with Pages, or a local server. Pages for a private repository needs a paid GitHub plan, which the spending hold rules out. The staging copy's `config.js` and CSP `connect-src` name only staging. It never merges back into this repository. |
-| I5 | Guard against leaks into production | A CI check (to add) that fails if `main`'s `config.js` or `index.html` names any Supabase project other than `fhmbhxqaiqarkytpuxgt`, or has `demo: true`. |
+| I4 | Separate site | A separate **public** GitHub repository with Pages **in a different GitHub account or free organization**, or a local server. (Correction: a second repository in the same account is served from the same origin, `https://obscuraexmachina999.github.io`, so it would share saved sessions and data with the live site and fail I6. The tools refuse it.) Pages for a private repository needs a paid GitHub plan, which the spending hold rules out. The staging copy's `config.js` and CSP `connect-src` name only staging. It never merges back into this repository. |
+| I5 | Guard against leaks into production | **Built:** `tools/check-config.mjs`, run by CI's `config-guard` job. A CI check that fails if `main`'s `config.js` or `index.html` names any Supabase project other than `fhmbhxqaiqarkytpuxgt`, or has `demo: true`. |
 | I6 | Separate origins | Staging function `ALLOWED_ORIGINS` = the staging origin only. Production's never lists staging. |
 | I7 | Separate Auth URLs | Staging's Site URL and Redirect URLs are the staging site only. Production's lists never include staging or `localhost`. |
 | I8 | Sign-ups closed by default | Staging **Allow new users to sign up** stays off except during the A1 test window, because a public staging site can be found. Testers are invited. |
-| I9 | Not indexed | The staging copy adds `<meta name="robots" content="noindex">`, in the staging copy only. |
-| I10 | Email | Staging must not send from the production sender identity without your decision. Resend's free tier allows only one domain (this is from memory, so check Resend's pricing page). Options: (a) staging uses the same verified domain with a distinct sender name and subject prefix "[STAGING]"; (b) staging uses Supabase's built-in email, which reaches team members only, and the external-inbox rows run on production with disposable accounts after launch. Decide under the spending hold. |
+| I9 | Not indexed | The staging copy adds `<meta name="robots" content="noindex">`, in the staging copy only. **Built:** `tools/make-staging.mjs` adds it, and the staging check requires it. |
+| I10 | Email | Staging must not send from the production sender identity without your decision. **Update:** Resend's free tier now supports **three verified domains** (per your confirmation; the earlier "one domain" was from memory and is withdrawn). Options, all free: (a) **recommended:** staging sends from its own verified subdomain (for example `staging.<your domain>`), with a distinct sender name and a "[STAGING]" subject prefix, kept apart from production's domain; this needs a domain you already control, so don't buy one under the spending hold; (b) staging uses the production domain with a distinct sender name and "[STAGING]" prefix; (c) staging uses Supabase's built-in email, which reaches team members only, and the external-inbox rows run on production with disposable accounts after launch. |
 | I11 | Separate tooling access | Tools that can reach Supabase (the CLI, the dashboard, and the Supabase connector this assistant uses, which currently sees the production project) are pointed at the staging project for staging work. I'll make no calls against production; the only production call so far was a read-only lookup of plan and project metadata on 2026-12-20. |
 | I12 | Free-plan pausing | Free projects pause after about a week without activity. Resume staging from the dashboard before each test session; this doesn't affect production. |
 
@@ -312,14 +326,14 @@ production, and production data never reaches staging.
 | S1 | Approve this commit after review | You / reviewer | — |
 | S2 | Decide which plans are built **before** staging, so staging tests the final code. Recommended: plans 1 and 2 and the tier-3 quarantine script. This is security remediation inside the freeze, and needs your approval. | You | — |
 | S3 | Create the second free Supabase project (I1) | You | Free |
-| S4 | Staging site hosting: a public repository with Pages, or local (I4) | You | Free |
+| S4 | Staging site hosting: a public repository with Pages in a separate free GitHub organization, or local (I4) | You | Free |
 | S5 | Supabase CLI and Docker on your computer, for deploys and `db dump` | You | Free |
 | S6 | Create the publishable and secret keys on staging (and on production, which is harmless) | You | Free |
 | S7 | Choose the staging schema source (I2) | You | — |
-| S8 | Decide on staging email (I10) | You | Free option exists |
+| S8 | Decide on staging email (I10); Resend's free tier covers a staging subdomain | You | Free |
 | S9 | Test identities: invited inboxes, an iPhone, `exiftool` | You | Free |
-| S10 | Small hardening: pin `npm:@supabase/supabase-js@2.120.1` in `media-upload` (tested version; it currently floats on `@2`), and add `supabase/config.toml` with `verify_jwt = false` so a deploy without the flag can't break uploads | Me, after approval | — |
-| S11 | Re-run the database suite on **Postgres 17**, which live runs (the local runs used 16) | Me, after approval | — |
+| S10 | **Done in code.** Small hardening: pin `npm:@supabase/supabase-js@2.120.1` in `media-upload` (tested version; it currently floats on `@2`), and add `supabase/config.toml` with `verify_jwt = false` so a deploy without the flag can't break uploads | Me, after approval | — |
+| S11 | **Done:** 0 failures on PostgreSQL 17.12, and a CI job. Re-run the database suite on **Postgres 17**, which live runs (the local runs used 16) | Me, after approval | — |
 | S12 | Isolation controls I1–I12 in place, and I-1 to I-6 passing before any testers are invited | You, then me | — |
 
 ### Production release blockers (all must be cleared before launch)
