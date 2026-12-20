@@ -49,6 +49,12 @@ t('anon cannot add link', "insert into profile_links (label,url) values ('x','ht
 # user_data
 t('read own sync row', f"select count(*) from user_data", 'authenticated', A, val=1)
 t('update own sync', """update user_data set favourites='["provia-base"]' returning favourites::text""", 'authenticated', A, val='["provia-base"]')
+# compare-and-swap sync (Codex): a write names the revision it read; updated_at moves on every write
+REV = run(f"select updated_at from user_data where user_id='{A}'")[1]
+t('sync: write against the current revision succeeds', f"""update user_data set favourites='["cas-1"]' where user_id='{A}' and updated_at='{REV}' returning favourites::text""", 'authenticated', A, val='["cas-1"]')
+t('sync: revision changes after a write', f"select updated_at <> '{REV}' from user_data where user_id='{A}'", 'authenticated', A, val='t')
+t('sync: write against a stale revision changes nothing', f"""update user_data set favourites='["stale"]' where user_id='{A}' and updated_at='{REV}' returning 1""", 'authenticated', A, val='')
+t('sync: duplicate first insert refused', f"insert into user_data (user_id) values ('{A}')", 'authenticated', A, ok=False, err='duplicate')
 t('cannot see others sync', f"select count(*) from user_data where user_id='{A}'", 'authenticated', B, val=0)
 t('anon cannot read sync', "select count(*) from user_data", 'anon', ok=False, err='permission denied')
 # forum

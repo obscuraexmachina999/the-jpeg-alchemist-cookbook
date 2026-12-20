@@ -91,19 +91,19 @@ shows everything this branch adds on top of the Codex patch.
 | 9 | Likes on hidden posts; reply edits in locked or hidden threads | this branch, Codex | DB checks |
 | 10 | An admin could ban an admin; a banned admin kept powers | this branch, Codex | DB checks |
 | 11 | Advisor: mutable search paths; trigger functions callable through the API | this branch | DB checks |
-| 12 | Guest and member local data mixed on shared browsers; sync could overwrite newer server data, or write to the wrong account after a switch | Codex (plus fix C1) | Unit tests; browser suite `accounts` |
+| 12 | Guest and member local data mixed on shared browsers; sync could overwrite newer server data, or write to the wrong account after a switch | Codex (plus fix C1) | Unit tests; browser suite `accounts`; DB checks of the conditional write |
 | 13 | Account deletion left nested or paginated files behind; the server deleted the account even with files remaining | Codex | Unit tests; DB checks |
 | 14 | Posting without accepting the current terms | Codex | DB checks |
 | 15 | Unescaped `data-guide` attributes; no CSP | Codex | Code review; browser: no CSP violations in any flow |
 
-## 4. Test results (run on `bdbdff2`, 2026-12-20)
+## 4. Test results (run on the branch head, 2026-12-20)
 
 | Suite | Command | Result |
 |---|---|---|
 | JavaScript syntax | `node --check` on every root and test JS file | all pass |
 | Unit (offline) | `node --test tests/*.test.js` | **27/27 passed** (Codex's 19, plus 8 new) |
-| Database, fresh install | `bash tests/db/run.sh` | **168/168 passed** |
-| Database, upgrade (`main` schema, then both migrations, applied twice) | same | **168/168 passed**. Policies, functions and constraints are identical to the fresh install, and `schema.sql` holds exact copies of both migrations. |
+| Database, fresh install | `bash tests/db/run.sh` | **172/172 passed** |
+| Database, upgrade (`main` schema, then both migrations, applied twice) | same | **172/172 passed**. Policies, functions and constraints are identical to the fresh install, and `schema.sql` holds exact copies of both migrations. |
 | Database, hardening + Codex migration as supplied | manual | 6 fail, as expected (see C3) |
 | Database, `main` + this branch's migration only | manual | 21 fail, as expected (these are the Codex rules and the reconciled storage-folder check) |
 | Browser, desktop 1280×900 and phone 390×844 | `bash tests/e2e/run.sh` | community 52, gear 38, camera pickers 6, signed settings 7, likes 13, admin tools 13, security 28, accounts 34: **191/191 passed** |
@@ -183,8 +183,10 @@ Browser test changes needed by the Codex design:
 - That live Supabase matches the stub: `auth.uid()`, roles, storage
   policies, `storage.foldername`, and how Storage's `list()` reports folders
   (`id: null`), which `clearMedia` relies on.
-- That compare-and-swap on `updated_at` behaves on live as in the tests. It
-  relies on the existing `touch_updated` trigger.
+- That compare-and-swap on `updated_at` behaves on live as in the tests. The
+  database side (the `user_data_touch` trigger, and a stale revision changing
+  nothing) is checked locally. Whether the timestamp text survives the round
+  trip through PostgREST unchanged isn't.
 - That the email templates and the PKCE redirect flows work with Resend. No
   email has been sent.
 - That a CSP set with a `<meta>` tag behaves the same in Safari and Firefox.
