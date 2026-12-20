@@ -17,8 +17,9 @@ jobs:
       - name: Offline regression tests
         run: node --test tests/*.test.js
   upload-gateway:
-    # The media-upload Edge Function, type-checked and run under Deno against a
-    # fake Supabase server. Never contacts a real project.
+    # The Edge Functions (media-upload, media-sign, media-janitor), type-checked
+    # and run under Deno against a fake Supabase server. Never contacts a real
+    # project.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +29,52 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check the Edge Function
-        run: deno check supabase/functions/media-upload/index.ts
-      - name: Gateway integration test
+      - name: Type-check the Edge Functions
+        run: deno check supabase/functions/media-upload/index.ts supabase/functions/media-sign/index.ts supabase/functions/media-janitor/index.ts
+      - name: Functions integration test
         run: bash tests/functions/run.sh
+  config-guard:
+    # The published site must point at the live project with a public key only,
+    # and nothing in it may name another Supabase project.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Production configuration check
+        run: node tools/check-config.mjs --expect production
+  database:
+    # Security-rule tests and the backup restore drill on PostgreSQL 17, the
+    # live project's major version. Throwaway databases in a service container.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PostgreSQL 17 client tools
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Security rules (fresh install and upgrade from main)
+        run: bash tests/db/run.sh
+      - name: Backup restore drill
+        run: bash tests/backup/db-drill.sh
