@@ -8,7 +8,8 @@ window.PhotoStore = (() => {
   "use strict";
   const DB = "fsr-photos", STORE = "photos";
   const urls = new Map();   // id -> object URL
-  let dbp = null;
+  let dbp = null, generation = 0;
+  let allowed = new Set();
 
   function open() {
     if (!dbp) dbp = new Promise((resolve, reject) => {
@@ -69,44 +70,39 @@ window.PhotoStore = (() => {
 
   // Returns a photo reference to store on the recipe.
   async function add(file) {
+    const epoch = generation;
     const blob = await compress(file, 2000, 0.85);
+    if (epoch !== generation) throw new Error("Account changed; reopen your draft.");
     const id = newId();
     try {
       await run("readwrite", s => s.put(blob, id));
+      if (epoch !== generation) throw new Error("Account changed; reopen your draft.");
+      allowed.add(id);
       urls.set(id, URL.createObjectURL(blob));
       return `idb:${id}`;
     } catch {
-      return toDataUrl(await compress(file, 1200, 0.75));
+      if (epoch !== generation) throw new Error("Account changed; reopen your draft.");
+      const ref = await toDataUrl(await compress(file, 1200, 0.75));
+      if (epoch !== generation) throw new Error("Account changed; reopen your draft.");
+      return ref;
     }
   }
 
-  async function loadAll() {
+  // The old database contains blobs from many local profiles. Only expose
+  // object URLs for IDs referenced by the currently active profile.
+  async function setReferences(refs) {
+    const epoch = ++generation;
+    const next = new Set(refs.filter(r => typeof r === "string" && r.startsWith("idb:")).map(r => r.slice(4)));
+    for (const [id, url] of urls) if (!next.has(id)) { URL.revokeObjectURL(url); urls.delete(id); }
+    allowed = next;
     try {
-      const db = await open();
-      await new Promise((resolve, reject) => {
-        const t = db.transaction(STORE, "readonly");
-        const req = t.objectStore(STORE).openCursor();
-        req.onsuccess = () => {
-          const cur = req.result;
-          if (!cur) return;
-          if (!urls.has(cur.key)) urls.set(cur.key, URL.createObjectURL(cur.value));
-          cur.continue();
-        };
-        t.oncomplete = resolve;
-        t.onerror = () => reject(t.error);
-      });
-    } catch { /* no IndexedDB: inline photos still work */ }
-  }
-
-  // Delete stored photos that no recipe uses any more.
-  async function prune(keepRefs) {
-    const keep = new Set([...keepRefs].filter(r => isLocal(r) && r.startsWith("idb:")).map(r => r.slice(4)));
-    const drop = [...urls.keys()].filter(id => !keep.has(id));
-    if (!drop.length) return;
-    try {
-      await run("readwrite", s => { drop.forEach(id => s.delete(id)); return null; });
-      drop.forEach(id => { URL.revokeObjectURL(urls.get(id)); urls.delete(id); });
-    } catch { /* ignore */ }
+      const missing = [...next].filter(id => !urls.has(id));
+      for (const id of missing) {
+        const value = await run("readonly", s => s.get(id));
+        if (epoch !== generation) return;
+        if (value && allowed.has(id) && !urls.has(id)) urls.set(id, URL.createObjectURL(value));
+      }
+    } catch { /* No IndexedDB: inline photos still work. */ }
   }
 
   const isLocal = ref => /^idb:|^data:image\//.test(ref || "");
@@ -114,16 +110,21 @@ window.PhotoStore = (() => {
   // A URL usable in src/background-image, or "" if the reference is unusable.
   function src(ref) {
     if (!ref) return "";
-    if (ref.startsWith("idb:")) return urls.get(ref.slice(4)) || "";
+    if (ref.startsWith("idb:")) return allowed.has(ref.slice(4)) ? urls.get(ref.slice(4)) || "" : "";
     if (/^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/.test(ref)) return ref;
     if (/^https?:\/\//i.test(ref) || /^[\w./-]+$/.test(ref)) return ref;
     return "";
   }
 
   async function blob(ref) {
-    if (ref.startsWith("idb:")) return run("readonly", s => s.get(ref.slice(4)));
+    if (ref.startsWith("idb:")) {
+      const id = ref.slice(4), epoch = generation;
+      if (!allowed.has(id)) return null;
+      const value = await run("readonly", s => s.get(id));
+      return epoch === generation && allowed.has(id) ? value : null;
+    }
     return (await fetch(ref)).blob();
   }
 
-  return { add, loadAll, prune, src, isLocal, blob, compress };
+  return { add, setReferences, src, isLocal, blob, compress };
 })();

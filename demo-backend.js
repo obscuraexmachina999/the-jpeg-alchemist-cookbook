@@ -65,7 +65,7 @@
       ],
       user_data: [],
       shared_recipes: [{
-        id: shared, author_id: ana, source_id: "d-harbour-fog", name: "Harbour Fog", film_simulation: "Classic Neg", photos: [], is_hidden: false,
+        id: shared, author_id: ana, source_id: "d-harbour-fog", name: "Harbour Fog", film_simulation: "Classic Neg", photos: ["seed:1"], is_hidden: false,
         created_at: t(300), updated_at: t(300),
         recipe: { name: "Harbour Fog", filmSimulation: "Classic Neg", cameras: ["X-T5"], origin: "original", grainEffect: "Weak", grainSize: "Small",
           colorChromeEffect: "Strong", colorChromeFxBlue: "Weak", whiteBalance: "Auto", wbShiftRed: 1, wbShiftBlue: -3, dynamicRange: "DR400",
@@ -367,7 +367,14 @@
         },
         getPublicUrl(path) { return { data: { publicUrl: /^seed:\d+$/.test(path) ? seedImage(Number(path.slice(5))) : files[path] || "" } }; },
         async remove(paths) { paths.forEach(p => { if (uid() && p.startsWith(uid() + "/")) delete files[p]; }); persist(); return { data: [], error: null }; },
-        async list(prefix) { return { data: Object.keys(files).filter(k => k.startsWith(prefix + "/")).map(k => ({ name: k.slice(prefix.length + 1) })), error: null }; }
+        async list(prefix, { limit = 100, offset = 0 } = {}) {
+          const entries = new Map();
+          Object.keys(files).filter(k => k.startsWith(prefix + "/")).forEach(k => {
+            const rest = k.slice(prefix.length + 1), name = rest.split("/")[0];
+            entries.set(name, { name, id: rest.includes("/") ? null : k });
+          });
+          return { data: [...entries.values()].sort((a,b) => a.name.localeCompare(b.name)).slice(offset, offset+limit), error: null };
+        }
       };
     }
   };

@@ -66,7 +66,7 @@
   const nameOf = p => p ? (p.display_name || p.username) : "Deleted account";
   function avatar(p, size = "") {
     const cls = `avatar ${size}`;
-    if (p && p.avatar_path) return `<img class="${cls}" src="${esc(C.mediaUrl(p.avatar_path))}" alt="" loading="lazy">`;
+    if (p && C.mediaUrl(p.avatar_path)) return `<img class="${cls}" src="${esc(C.mediaUrl(p.avatar_path))}" alt="" loading="lazy">`;
     const initial = p ? (nameOf(p).trim()[0] || "?").toUpperCase() : "·";
     return `<span class="${cls} avatar-blank" aria-hidden="true">${esc(initial)}</span>`;
   }
@@ -77,7 +77,7 @@
   }
   const me = () => C.me;
   const isMine = authorId => !!C.userId && authorId === C.userId;
-  const isAdmin = () => !!(me() && me().is_admin);
+  const isAdmin = () => !!(me() && me().is_admin && !me().is_banned);
 
   // Run an async action from a button: disable it, show errors as a toast.
   async function act(btn, fn, done) {
@@ -159,7 +159,7 @@
     if (!C.session || !L) { bar.hidden = true; return; }
     try {
       const t = await C.myTerms();
-      bar.hidden = !!(t && t.terms_version === L.version);
+      bar.hidden = !!(t && t.terms_version === L.version && t.accepted_terms_at);
     } catch { bar.hidden = true; }
   }
   $("#acceptTermsBtn").addEventListener("click", e => act(e.currentTarget, async () => {
@@ -168,12 +168,9 @@
 
   // ── Shared recipes (Community collection) ────────────────────
   // Only show recipe photos stored in this project's own bucket.
-  const MEDIA_PREFIX = String((window.CB_CONFIG || {}).supabaseUrl || "").replace(/\/$/, "") + "/storage/v1/object/public/media/";
-  const safeImg = u => typeof u === "string" && ((MEDIA_PREFIX.startsWith("https://") && u.startsWith(MEDIA_PREFIX))
-    || (demo && /^data:image\/(jpeg|png|webp);base64,/.test(u)));
   function toRecipe(row) {
-    const r = row.recipe || {};
-    const imgs = [r.image, ...(r.photos || [])].filter(safeImg);
+    const r = CommunitySafety.recipe(row.recipe || {});
+    const imgs = (Array.isArray(row.photos) ? row.photos : []).map(C.mediaUrl).filter(Boolean);
     const out = { ...r, id: `c-${row.id}`, name: row.name, filmSimulation: row.film_simulation || r.filmSimulation,
       collection: "Community", origin: "community", image: imgs[0], photos: imgs.slice(1),
       community: { id: row.id, authorId: row.author_id, username: row.author ? row.author.username : "", name: nameOf(row.author), row } };
@@ -182,8 +179,12 @@
   }
   async function loadShared() {
     try {
+      const uid = C.userId;
       const rows = await C.sharedRecipes();
-      CB.setCommunity(rows.filter(r => !r.is_hidden || isMine(r.author_id) || isAdmin()).map(toRecipe));
+      if (uid !== C.userId) return;
+      CB.setCommunity(rows.filter(r => !r.is_hidden || isMine(r.author_id) || isAdmin()).flatMap(row => {
+        try { return [toRecipe(row)]; } catch { return []; }
+      }));
       if (/^#c-/.test(location.hash) && !$("#detail").open && CB.byId(decodeURIComponent(location.hash.slice(1)))) CB.openDetail(decodeURIComponent(location.hash.slice(1)));
     } catch (e) { console.warn("Couldn't load shared recipes", e); }
   }
@@ -210,79 +211,94 @@
     return btns.length ? `<div class="community-actions">${btns.join("")}</div>` : "";
   };
 
-  // ── Sync: drafts, favourites, lenses ─────────────────────────
-  const SYNC_USER = "fsr:syncUser", SYNC_DIRTY = "fsr:syncDirty";
+  // ── Account-scoped sync ──────────────────────────────────────
   const SYNC_KEYS = Object.values(CB.KEYS);
-  let pushTimer = null, syncing = false, lastSync = null;
+  const store = CB.accountStore;
+  let pushTimer = null, activeSync = null, lastSync = null, syncMessage = "";
+  const current = uid => C.userId === uid && CB.accountScope === AccountData.scopeFor(uid);
+  const localData = () => AccountData.data({ favourites: [...CB.state.favs], drafts: CB.state.drafts, lenses: CB.state.lenses, deleted: CB.state.deleted });
+  const apply = d => CB.setLocal({ favs: d.favourites, drafts: d.drafts, lenses: d.lenses, deleted: d.deleted });
+  const clone = d => JSON.parse(JSON.stringify(d));
+  function identityChanged(uid) {
+    clearTimeout(pushTimer); pushTimer = null;
+    activeSync = null; lastSync = null; syncMessage = "";
+    CB.switchAccount(uid);
+  }
+  C.onIdentityChange = identityChanged;
+  function schedule(uid) {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => { if (current(uid)) syncNow(); }, 1500);
+  }
   CB.onLocalChange = key => {
     if (!SYNC_KEYS.includes(key)) return;
-    try { localStorage.setItem(SYNC_DIRTY, "1"); } catch { /* ignore */ }
-    if (!C.session) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => push().catch(e => setSyncStatus(e.message)), 1500);
-  };
-  const localData = () => ({ favourites: [...CB.state.favs], drafts: CB.state.drafts, lenses: CB.state.lenses, deleted: CB.state.deleted });
-  async function push() {
-    await C.pushData(localData());
-    localStorage.removeItem(SYNC_DIRTY);
-    lastSync = new Date();
-    setSyncStatus();
-  }
-  function mergeDrafts(local, remote, tombs) {
-    const gone = new Set(tombs.map(t => t.id));
-    const map = new Map();
-    for (const d of remote || []) if (!gone.has(d.id)) map.set(d.id, d);
-    for (const d of local || []) {
-      if (gone.has(d.id)) continue;
-      const r = map.get(d.id);
-      if (!r || (d.updatedAt || 0) >= (r.updatedAt || 0)) map.set(d.id, d);
-      else {
-        // Keep this device's own photos on the newer remote copy.
-        const mine = [d.image, ...(d.photos || [])].filter(PhotoStore.isLocal);
-        if (mine.length) {
-          const theirs = [r.image, ...(r.photos || [])].filter(x => x && !PhotoStore.isLocal(x));
-          const pics = [...mine, ...theirs];
-          map.set(d.id, { ...r, image: pics[0], photos: pics.slice(1) });
-        }
-      }
-    }
-    return [...map.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  }
-  const mergeTombs = (a, b) => {
-    const m = new Map();
-    for (const t of [...(a || []), ...(b || [])]) if (Date.now() - t.at < 90 * 864e5 && (!m.has(t.id) || m.get(t.id).at < t.at)) m.set(t.id, t);
-    return [...m.values()];
-  };
-  const mergeLenses = (a, b) => {
-    const seen = new Set(), out = [];
-    for (const l of [...(a || []), ...(b || [])]) { const k = `${l.kind || "lens"}:${(l.name || "").toLowerCase()}`; if (l.name && !seen.has(k)) { seen.add(k); out.push(l); } }
-    return out;
+    const scope = CB.accountScope;
+    store.write(scope, "dirty", true);
+    const uid = C.userId;
+    if (uid && current(uid)) schedule(uid);
   };
   async function syncNow() {
-    if (!C.session || syncing) return;
-    syncing = true; setSyncStatus("Syncing…");
+    const uid = C.userId, scope = CB.accountScope;
+    if (!uid || !current(uid) || activeSync) return;
+    const job = {}; activeSync = job;
+    setSyncStatus("Syncing…");
     try {
-      const remote = await C.pullData() || {};
-      const firstHere = localStorage.getItem(SYNC_USER) !== C.userId;
-      const dirty = localStorage.getItem(SYNC_DIRTY) === "1";
-      const local = localData();
-      const deleted = mergeTombs(local.deleted, remote.deleted);
-      const drafts = mergeDrafts(local.drafts, remote.drafts, deleted);
-      const next = firstHere   // first sign-in on this browser: keep everything from both sides
-        ? { favs: [...new Set([...(remote.favourites || []), ...local.favourites])], lenses: mergeLenses(local.lenses, remote.lenses), drafts, deleted }
-        : dirty                // changed here since the last sync: this browser wins for favourites and lenses
-          ? { favs: local.favourites, lenses: local.lenses, drafts, deleted }
-          : { favs: remote.favourites || [], lenses: remote.lenses || [], drafts, deleted };
-      CB.setLocal(next);
-      localStorage.setItem(SYNC_USER, C.userId);
-      if (firstHere || dirty) await push(); else { lastSync = new Date(); setSyncStatus(); }
-    } catch (e) { setSyncStatus(e.message); }
-    finally { syncing = false; }
+      const remote = await C.pullData(uid);
+      if (!current(uid) || activeSync !== job) return;
+      const local = clone(localData());
+      const revision = remote ? remote.updated_at : null;
+      const action = AccountData.decide({ local, remote, dirty: store.read(scope, "dirty", false),
+        base: store.read(scope, "base", null) });
+      if (action === "conflict") {
+        setSyncStatus("Sync conflict. Local drafts are preserved. Download your local backup before choosing the server copy.");
+        return;
+      }
+      if (action === "push") {
+        const nextRevision = await C.pushData(uid, local, revision);
+        if (!current(uid) || activeSync !== job) return;
+        store.write(scope, "base", { known: true, revision: nextRevision });
+        // Edits made while the request was in flight are still dirty.
+        const changed = !AccountData.equal(local, localData());
+        store.write(scope, "dirty", changed);
+        if (changed) schedule(uid);
+      } else {
+        if (action === "pull") apply(AccountData.data(remote));
+        store.write(scope, "base", { known: true, revision });
+        store.write(scope, "dirty", false);
+      }
+      lastSync = new Date(); setSyncStatus();
+    } catch (e) { if (current(uid) && activeSync === job) setSyncStatus(e.message); }
+    finally { if (activeSync === job) activeSync = null; }
   }
   function setSyncStatus(msg) {
+    if (msg !== undefined) syncMessage = msg;
+    else if (lastSync) syncMessage = `Synced ${lastSync.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
     const el = $("#syncStatus");
-    if (!el) return;
-    el.textContent = msg || (lastSync ? `Synced ${lastSync.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Drafts, favourites and lenses are backed up to your account.` : "");
+    if (el) el.textContent = syncMessage;
+  }
+  function exportLocal() {
+    const a = document.createElement("a");
+    const local = { ...localData(), recoveryCopies: store.read(CB.accountScope, "recoveries", []) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(local, null, 2)], { type: "application/json" }));
+    a.href = url; a.download = "jpeg-alchemist-local-drafts.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  async function useServerCopy() {
+    const uid = C.userId, scope = CB.accountScope;
+    if (!uid || !current(uid) || activeSync) return;
+    if (!confirm("Keep a browser recovery copy of your local drafts and load the server version? Download any local draft photos separately first.")) return;
+    const job = {}; activeSync = job;
+    try {
+      const before = clone(localData());
+      const remote = await C.pullData(uid);
+      if (!current(uid) || activeSync !== job) return;
+      if (!AccountData.equal(before, localData())) throw new Error("Local data changed during sync. Try again.");
+      if (!store.write(scope, "recoveries", [...store.read(scope, "recoveries", []), { at: Date.now(), data: before }])) throw new Error("Recovery copy could not be saved. Nothing was replaced.");
+      apply(AccountData.data(remote));
+      store.write(scope, "base", { known: true, revision: remote ? remote.updated_at : null });
+      store.write(scope, "dirty", false);
+      lastSync = new Date(); setSyncStatus();
+    } catch (e) { if (current(uid) && activeSync === job) setSyncStatus(e.message); }
+    finally { if (activeSync === job) activeSync = null; }
   }
 
   // ── Account view ─────────────────────────────────────────────
@@ -427,7 +443,10 @@
 
         <h2>Sync</h2>
         <p class="muted" id="syncStatus"></p>
-        <p><button type="button" class="btn" id="syncNowBtn">Sync now</button></p>
+        <p><button type="button" class="btn" id="syncNowBtn">Sync now</button>
+        <button type="button" class="btn" id="exportLocalBtn">Download local drafts (JSON)</button>
+        <button type="button" class="btn" id="useServerBtn">Use server copy</button></p>
+        <p class="muted">Local photographs are not included in this JSON. Download them in the recipe editor. Guest drafts are kept separately and never automatically uploaded to an account.</p>
         <p class="muted small">Recipe photos stay on the device you added them on, until you share the recipe.</p>
 
         <h2>Sign-in details</h2>
@@ -439,11 +458,11 @@
         <p class="muted small">A copy of everything your account holds, as a JSON file.</p>
         <p class="actions-row">
           <button type="button" class="btn" id="signOutBtn">Sign out</button>
-          <button type="button" class="btn" id="signOutClearBtn" title="Use this on a shared computer">Sign out and clear this browser</button>
+          <button type="button" class="btn" id="signOutClearBtn" title="Clear this member’s cached drafts and gear">Sign out and clear cached account data</button>
         </p>
         <details class="danger">
           <summary>Delete my account</summary>
-          <p>This permanently deletes your account, profile, links, synced data, shared recipes, feed posts, comments, likes and uploaded photos. Forum posts stay up but show "Deleted account". This can't be undone.</p>
+          <p>This requests permanent deletion of your account and associated server records. Forum posts stay up but show "Deleted account". Device-only photograph blobs may remain in browser storage. This can't be undone.</p>
           <form id="deleteForm" class="inline-form"><label>Type your username to confirm<input name="confirm" autocomplete="off" spellcheck="false"></label>
             <button class="btn btn-danger" type="submit">Delete forever</button></form>
         </details>
@@ -487,8 +506,10 @@
       });
     });
 
-    setSyncStatus();
+    $("#syncStatus", root).textContent = syncMessage;
     $("#syncNowBtn", root).addEventListener("click", e => act(e.currentTarget, syncNow));
+    $("#exportLocalBtn", root).addEventListener("click", exportLocal);
+    $("#useServerBtn", root).addEventListener("click", e => act(e.currentTarget, useServerCopy));
     $("#emailForm", root).addEventListener("submit", e => {
       e.preventDefault();
       act($("button", e.currentTarget), () => C.setEmail(e.currentTarget.email.value.trim()), "Check both inboxes to confirm the change.");
@@ -506,22 +527,18 @@
     }));
     $("#signOutBtn", root).addEventListener("click", e => act(e.currentTarget, () => C.signOut(), "Signed out"));
     $("#signOutClearBtn", root).addEventListener("click", e => act(e.currentTarget, async () => {
+      const scope = CB.accountScope;
       await C.signOut();
-      clearLocal();
-    }, "Signed out and cleared this browser"));
+      if (!store.clear(scope)) throw new Error("Signed out, but cached data could not be completely cleared.");
+    }, "Signed out and cleared cached account data"));
     $("#deleteForm", root).addEventListener("submit", e => {
       e.preventDefault();
       const df = e.currentTarget;
       if (df.confirm.value.trim().toLowerCase() !== me().username.toLowerCase()) return toast("Type your username exactly to confirm.");
-      act($("button", df), async () => { await C.deleteAccount(); clearLocal(); location.hash = ""; CB.showView("recipes"); }, "Your account has been deleted.");
+      act($("button", df), async () => { const scope = CB.accountScope; await C.deleteAccount(); store.clear(scope); location.hash = ""; CB.showView("recipes"); }, "Your account has been deleted.");
     });
     if (m.is_admin) renderReports();
   }
-  function clearLocal() {
-    [...SYNC_KEYS, SYNC_USER, SYNC_DIRTY].forEach(k => localStorage.removeItem(k));
-    CB.setLocal({ favs: [], drafts: [], lenses: [], deleted: [] });
-  }
-
   async function renderLinkEditor() {
     const ul = $("#linkEditor");
     if (!ul) return;
@@ -985,6 +1002,7 @@
     const uid = C.userId;
     if (uid === lastUser) return;
     lastUser = uid;
+    if (CB.accountScope !== AccountData.scopeFor(uid)) identityChanged(uid);
     checkTerms();
     if (uid) syncNow();
     loadShared();

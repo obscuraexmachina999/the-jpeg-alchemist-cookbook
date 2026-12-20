@@ -1,3 +1,5 @@
+-- BASE BOOTSTRAP ONLY: follow with supabase/migrations/ in order.
+-- Never rerun this file on a hardened live project: it restores old policies.
 -- ═══════════════════════════════════════════════════════════════════════
 --  JPEG Alchemist CookBook: database schema for Supabase
 --

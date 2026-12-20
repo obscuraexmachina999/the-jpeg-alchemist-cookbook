@@ -118,7 +118,7 @@ The site works without any of this. Community features need a free [Supabase](ht
 **For real:**
 
 1. Create a project at supabase.com.
-2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket. You can safely run it again after updates.
+2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket. On a new project, then run every file in `supabase/migrations/` in order. Do not rerun the base schema on a deployed project: it restores older policies. For existing projects, apply only reviewed outstanding migrations to staging first.
 3. **Authentication → URL Configuration**: set **Site URL** to your site's address (e.g. `https://yourname.github.io/the-jpeg-alchemist-cookbook/`) and add the same address under **Redirect URLs**.
 4. **Authentication → Providers → Email**: keep **Confirm email** on.
 5. **Project Settings → API**: copy the **Project URL** and the **anon public** key into `config.js` (and `siteUrl` too). Never use the `service_role` key here.
@@ -127,7 +127,7 @@ The site works without any of this. Community features need a free [Supabase](ht
    Admins can pin, lock and hide posts, suspend accounts and work through reports in the Account tab.
 7. For DMCA protection in the US, register a designated agent with the US Copyright Office (dmca.copyright.gov, small fee) and keep the details in the Copyright policy current.
 
-The legal documents in `legal.js` are a solid draft, not legal advice: have a lawyer review them before launch. When you change the Terms or Privacy Policy, bump `version` in `legal.js` and signed-in members will be asked to accept the new version.
+The legal documents in `legal.js` are a solid draft, not legal advice: have a lawyer review them before launch. When you change the Terms or Privacy Policy, bump `version` in `legal.js` and update the matching database terms version through a reviewed migration. Signed-in members will be asked to accept the new version.
 
 Photos are resized and re-encoded before upload, which removes location (EXIF) data. Each upload is limited to 5 MB after resizing.
 
