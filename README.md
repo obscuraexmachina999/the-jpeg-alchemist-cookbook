@@ -118,7 +118,7 @@ The site works without any of this. Community features need a free [Supabase](ht
 **For real:**
 
 1. Create a project at supabase.com.
-2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket. You can safely run it again after updates.
+2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket. You can safely run it again after updates. A project set up before the pre-production hardening can instead run just `supabase/pre-production-hardening.sql` (safe to run twice).
 3. **Authentication → URL Configuration**: set **Site URL** to your site's address (e.g. `https://yourname.github.io/the-jpeg-alchemist-cookbook/`) and add the same address under **Redirect URLs**.
 4. **Authentication → Providers → Email**: keep **Confirm email** on, and set up a custom email sender before inviting anyone outside the Supabase team. Without one, Supabase only delivers sign-up and reset emails to team members. The steps and branded email templates are in `supabase/EMAIL-SETUP.md`.
 5. **Project Settings → API**: copy the **Project URL** and the **anon public** key into `config.js` (and `siteUrl` too). Never use the `service_role` key here.
