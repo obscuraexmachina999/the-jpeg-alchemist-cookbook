@@ -20,7 +20,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   await p.fill('#editorForm [name=name]', 'Picker test'); 
   await p.screenshot({ path: S + 'bodies-editor.png' });
   await p.click('#editorForm [type=submit]'); await p.waitForTimeout(500);
-  const d = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:drafts')).find(x => x.name === 'Picker test'));
+  const d = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:v2:guest:fsr:drafts')).find(x => x.name === 'Picker test'));
   ok(d && JSON.stringify([...d.cameras].sort()) === JSON.stringify(['X-T4', 'X-T5', 'X100VI'].sort()), 'draft saved cameras: ' + JSON.stringify(d && d.cameras));
   // reopen keeps ticks
   await p.evaluate(id => CookBook.closeDetail && CookBook.closeDetail(), null);

@@ -118,7 +118,7 @@ The site works without any of this. Community features need a free [Supabase](ht
 **For real:**
 
 1. Create a project at supabase.com.
-2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket. You can safely run it again after updates. A project set up before the pre-production hardening can instead run just `supabase/pre-production-hardening.sql` (safe to run twice).
+2. In the dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it. It creates the tables, security rules, forum categories and the `media` photo bucket, and already includes every file in `supabase/migrations/`. **On a project that is already live, don't rerun the whole schema:** apply only the migrations it hasn't had yet, in filename order, and try them on a staging copy first. See `supabase/migrations/README.md`.
 3. **Authentication → URL Configuration**: set **Site URL** to your site's address (e.g. `https://yourname.github.io/the-jpeg-alchemist-cookbook/`) and add the same address under **Redirect URLs**.
 4. **Authentication → Providers → Email**: keep **Confirm email** on, and set up a custom email sender before inviting anyone outside the Supabase team. Without one, Supabase only delivers sign-up and reset emails to team members. The steps and branded email templates are in `supabase/EMAIL-SETUP.md`.
 5. **Project Settings → API**: copy the **Project URL** and the **anon public** key into `config.js` (and `siteUrl` too). Never use the `service_role` key here.
@@ -127,7 +127,7 @@ The site works without any of this. Community features need a free [Supabase](ht
    Admins can pin, lock and hide posts, suspend accounts and work through reports in the Account tab.
 7. For DMCA protection in the US, register a designated agent with the US Copyright Office (dmca.copyright.gov, small fee) and keep the details in the Copyright policy current.
 
-The legal documents in `legal.js` are a solid draft, not legal advice: have a lawyer review them before launch. When you change the Terms or Privacy Policy, bump `version` in `legal.js` and signed-in members will be asked to accept the new version.
+The legal documents in `legal.js` are a solid draft, not legal advice: have a lawyer review them before launch. When you change the Terms or Privacy Policy, bump `version` in `legal.js` and update the matching database terms version through a reviewed migration. Signed-in members will be asked to accept the new version.
 
 Photos are resized and re-encoded before upload, which removes location (EXIF) data. Each upload is limited to 5 MB after resizing.
 

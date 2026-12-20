@@ -17,6 +17,17 @@ window.Community = (() => {
   let sb = null;            // Supabase client
   let session = null;
   let me = null;            // my profile row
+  function setSession(next) {
+    const oldUid = session && session.user.id, nextUid = next && next.user.id;
+    session = next;
+    if (oldUid !== nextUid) {
+      me = null;
+      if (api.onIdentityChange) api.onIdentityChange(nextUid);
+    }
+  }
+  function requireUser(uid) {
+    if (!uid || !session || session.user.id !== uid) throw new Error("Account changed; sync cancelled.");
+  }
   const listeners = new Set();
   const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
 
@@ -58,7 +69,7 @@ window.Community = (() => {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
     });
     sb.auth.onAuthStateChange((event, s) => {
-      session = s;
+      setSession(s);
       if (event === "PASSWORD_RECOVERY") api.recovering = true;
       // Load the profile outside the callback (Supabase recommends not awaiting in it).
       setTimeout(async () => {
@@ -68,7 +79,7 @@ window.Community = (() => {
       });
     });
     const { data } = await sb.auth.getSession();
-    session = data.session;
+    setSession(data.session);
     if (new URLSearchParams(location.search).has("reset") && session) api.recovering = true;
     await refreshMe();
     // Tidy the URL after an email link (?code=... / ?reset=1).
@@ -77,9 +88,10 @@ window.Community = (() => {
   }
 
   async function refreshMe() {
-    if (!session) { me = null; return; }
-    const { data } = await sb.from("profiles").select(PROFILE_COLS).eq("id", session.user.id).maybeSingle();
-    me = data || null;
+    const uid = session && session.user.id;
+    if (!uid) { me = null; return; }
+    const { data } = await sb.from("profiles").select(PROFILE_COLS).eq("id", uid).maybeSingle();
+    if (session && session.user.id === uid) me = data || null;
   }
 
   // ── Auth ──────────────────────────────────────────────────────
@@ -92,7 +104,7 @@ window.Community = (() => {
   }
   const usernameFree = async name => !(must(await sb.from("profiles").select("id").ilike("username", name).limit(1)) || []).length;
   async function signIn(email, password) { must(await sb.auth.signInWithPassword({ email, password })); }
-  async function signOut() { await sb.auth.signOut(); session = null; me = null; emit(); }
+  async function signOut() { must(await sb.auth.signOut()); setSession(null); emit(); }
   async function sendReset(email) { must(await sb.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() + "?reset=1#account" })); }
   async function setPassword(password) { must(await sb.auth.updateUser({ password })); api.recovering = false; }
   async function setEmail(email) { must(await sb.auth.updateUser({ email }, { emailRedirectTo: siteUrl() })); }
@@ -100,20 +112,22 @@ window.Community = (() => {
   async function acceptTerms(version) { must(await sb.rpc("accept_terms", { p_version: version })); }
 
   // ── Media ─────────────────────────────────────────────────────
-  // Only files in this project's media bucket, under a member's own folder. Anything else
-  // (outside servers, odd paths) is ignored, so profiles and posts can't load third-party images.
-  const MEDIA_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(avatar|banner|feed|recipes)\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/;
-  const mediaUrl = path => typeof path !== "string" ? ""
-    : cfg.demo && /^(seed:|data:image\/)/.test(path) ? sb.storage.from("media").getPublicUrl(path).data.publicUrl
-    : MEDIA_PATH.test(path) ? sb.storage.from("media").getPublicUrl(path).data.publicUrl : "";
+  const mediaUrl = value => {
+    const path = CommunitySafety.mediaPath(value, cfg.supabaseUrl, cfg.demo);
+    return path ? sb.storage.from("media").getPublicUrl(path).data.publicUrl : "";
+  };
   const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   async function upload(fileOrBlob, folder, max = 2048) {
-    if (!session) throw new Error("Please sign in first.");
+    const uid = session && session.user.id;
+    requireUser(uid);
     if (fileOrBlob.type && !/^image\//.test(fileOrBlob.type)) throw new Error("Only image files can be uploaded.");
     let blob = await PhotoStore.compress(fileOrBlob, max, 0.85);
     if (blob.size > 4.8e6) blob = await PhotoStore.compress(fileOrBlob, Math.round(max * 0.7), 0.8);
-    const path = `${session.user.id}/${folder}/${rid()}.jpg`;
+    requireUser(uid);
+    if (blob.size > 5242880) throw new Error("The resized image is too large.");
+    const path = `${uid}/${folder}/${rid()}.jpg`;
     must(await sb.storage.from("media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }));
+    requireUser(uid);
     return path;
   }
   async function removeMedia(paths) {
@@ -154,9 +168,12 @@ window.Community = (() => {
     return { posts, more: posts.length === PAGE };
   }
   async function createPost({ files, caption, recipeRef, recipeName }) {
+    const uid = session && session.user.id;
+    requireUser(uid);
     const images = [];
     try {
-      for (const f of files) images.push(await upload(f, "feed"));
+      for (const f of files) { requireUser(uid); images.push(await upload(f, "feed")); }
+      requireUser(uid);
       return must(await sb.from("feed_posts").insert({ caption, images, recipe_ref: recipeRef || null, recipe_name: recipeName || null }).select("id").single());
     } catch (e) { await removeMedia(images); throw e; }
   }
@@ -234,19 +251,27 @@ window.Community = (() => {
   }
   // Publish (or update) a local draft. Its device-only photos are uploaded first.
   async function shareRecipe(draft) {
-    const existing = must(await sb.from("shared_recipes").select("id, photos").eq("author_id", session.user.id).eq("source_id", draft.id).maybeSingle());
+    const uid = session && session.user.id;
+    requireUser(uid);
+    const existing = must(await sb.from("shared_recipes").select("id, photos").eq("author_id", uid).eq("source_id", draft.id).maybeSingle());
+    requireUser(uid);
+    const recipe = CommunitySafety.recipe(draft, true);
     const refs = [draft.image, ...(draft.photos || [])].filter(Boolean).slice(0, 8);
-    const paths = [], urls = [];
+    const paths = [];
     for (const ref of refs) {
+      requireUser(uid);
       if (PhotoStore.isLocal(ref)) {
         const b = await PhotoStore.blob(ref);
+        requireUser(uid);
         if (!b) continue;
         const p = await upload(b, "recipes");
-        paths.push(p); urls.push(mediaUrl(p));
-      } else if (/^https?:\/\//.test(ref)) urls.push(ref);
+        paths.push(p);
+      } else {
+        const path = CommunitySafety.mediaPath(ref, cfg.supabaseUrl, cfg.demo);
+        if (path.startsWith(uid + "/") && existing && (existing.photos || []).includes(path)) paths.push(path);
+      }
     }
-    const { draft: _d, image: _i, photos: _p, ...rest } = draft;
-    const recipe = { ...rest, ...(urls[0] ? { image: urls[0] } : {}), ...(urls.length > 1 ? { photos: urls.slice(1) } : {}) };
+    requireUser(uid);
     const row = { name: String(draft.name).slice(0, 80), film_simulation: draft.filmSimulation || null, recipe, photos: paths };
     if (existing) {
       must(await sb.from("shared_recipes").update(row).eq("id", existing.id));
@@ -261,14 +286,25 @@ window.Community = (() => {
   }
 
   // ── Sync (drafts, favourites, lenses) ─────────────────────────
-  async function pullData() {
-    return must(await sb.from("user_data").select("favourites, drafts, lenses, deleted, updated_at").eq("user_id", session.user.id).maybeSingle());
+  async function pullData(uid = session && session.user.id) {
+    requireUser(uid);
+    const row = must(await sb.from("user_data").select("favourites, drafts, lenses, deleted, updated_at").eq("user_id", uid).maybeSingle());
+    requireUser(uid);
+    return row;
   }
-  async function pushData({ favourites, drafts, lenses, deleted }) {
-    const row = { favourites, drafts, lenses, deleted };
-    const { data, error } = await sb.from("user_data").update(row).eq("user_id", session.user.id).select("user_id");
-    if (error) throw new Error(friendly(error));
-    if (!data || !data.length) must(await sb.from("user_data").insert({ user_id: session.user.id, ...row }));
+  async function pushData(uid, values, expectedRevision) {
+    requireUser(uid);
+    const row = AccountData.data(values);
+    // Compare-and-swap uses the existing database-maintained updated_at.
+    // Never turn a failed conditional update into an unconditional insert.
+    const q = expectedRevision === null
+      ? sb.from("user_data").insert({ user_id: uid, ...row }).select("updated_at").single()
+      : sb.from("user_data").update(row).eq("user_id", uid).eq("updated_at", expectedRevision).select("updated_at").maybeSingle();
+    const result = await q;
+    requireUser(uid);
+    if (result.error) throw new Error(friendly(result.error));
+    if (!result.data || !result.data.updated_at) throw new Error("Sync conflict: the server changed. Your local work is preserved.");
+    return result.data.updated_at;
   }
 
   // ── Reports and moderation ────────────────────────────────────
@@ -300,19 +336,18 @@ window.Community = (() => {
     };
   }
   async function deleteAccount() {
-    // Remove uploaded files first (storage can't be cleared from SQL), then the account.
-    const folders = ["avatar", "banner", "feed", "recipes"];
-    for (const f of folders) {
-      const { data } = await sb.storage.from("media").list(`${session.user.id}/${f}`, { limit: 1000 });
-      if (data && data.length) await sb.storage.from("media").remove(data.map(o => `${session.user.id}/${f}/${o.name}`));
-    }
+    const uid = session && session.user.id;
+    requireUser(uid);
+    await CommunitySafety.clearMedia(sb.storage.from("media"), uid, requireUser);
+    requireUser(uid);
     must(await sb.rpc("delete_my_account"));
+    requireUser(uid);
     await sb.auth.signOut();
-    session = null; me = null; emit();
+    setSession(null); emit();
   }
 
   const api = {
-    enabled, init, friendly, recovering: false, onSignedIn: null,
+    enabled, init, friendly, recovering: false, onSignedIn: null, onIdentityChange: null,
     get session() { return session; }, get me() { return me; }, get userId() { return session ? session.user.id : null; },
     get email() { return session ? session.user.email : ""; },
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },

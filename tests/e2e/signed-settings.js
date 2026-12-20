@@ -20,10 +20,10 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   await p.selectOption('#editorForm [name=wbShiftBlue]', '-5');
   await p.screenshot({ path: S + 'nums.png' });
   await p.click('#editorForm [type=submit]'); await p.waitForTimeout(500);
-  const d = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:drafts')).find(x => x.name === 'Signs test'));
+  const d = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:v2:guest:fsr:drafts')).find(x => x.name === 'Signs test'));
   ok(d.highlight === -1.5 && d.shadow === 0 && d.color === 3 && d.wbShiftBlue === -5 && d.sharpness === undefined, 'saved values: ' + JSON.stringify([d.highlight, d.shadow, d.color, d.wbShiftBlue, d.sharpness]));
   console.log('detail open', await p.evaluate(() => document.querySelector('#detail').open), await p.evaluate(() => location.hash));
-  await p.evaluate(() => CookBook.openDetail(JSON.parse(localStorage.getItem('fsr:drafts')).find(x => x.name === 'Signs test').id)); await p.waitForTimeout(400);
+  await p.evaluate(() => CookBook.openDetail(JSON.parse(localStorage.getItem('fsr:v2:guest:fsr:drafts')).find(x => x.name === 'Signs test').id)); await p.waitForTimeout(400);
   const page = await p.textContent('#detail');
   ok(page.includes('−1.5') && page.includes('+3'), 'recipe page shows signs');
   // edit an existing built-in recipe as a copy: values preselected

@@ -37,7 +37,7 @@ const EXT = 'https://tracker.example/pixel.gif';
           compare: 'not an object', howto: { intro: 'ok', points: 'nope' }, cameras: 'X-T5', highlight: 'loud', onload: 'x' } });
       localStorage.setItem('fsr:demo:db', JSON.stringify(db));
       // A local draft isn't cleaned like shared recipes, so it tests the recipe page itself.
-      localStorage.setItem('fsr:drafts', JSON.stringify([{ id: 'hostile-draft', draft: true, name: 'Hostile Draft', filmSimulation: 'Provia',
+      localStorage.setItem('fsr:v2:guest:fsr:drafts', JSON.stringify([{ id: 'hostile-draft', draft: true, name: 'Hostile Draft', filmSimulation: 'Provia',
         origin: 'adapted', credit: 'Someone', creditUrl: 'javascript:window.__pwned=4', updatedAt: Date.now(),
         ratings: [['Street', '" onmouseover="window.__pwned=5'], ['Night', -3], ['Portrait', 99], 'junk'], lighting: [['Dusk', 3]] }]));
       return id;

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://fhmbhxqaiqarkytpuxgt.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JPEG Alchemist CookBook</title>
   <meta name="claude:search" content="JPEG Alchemist CookBook, a browsable collection of film simulation recipes: in-camera colour settings such as film simulation, grain, white balance shift, highlight and shadow tone. Search and filter recipes, open one to see every setting, copy it, favourite it, or draft your own. Dark, photo-lab styled card gallery, like a preset library.">
@@ -10,6 +11,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <p id="storageWarning" class="muted" role="alert" hidden>Browser storage is unavailable. Your changes may not survive a reload; export your work before leaving.</p>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="#" data-home>
@@ -216,8 +218,8 @@
       <div class="modal-actions">
         <button class="btn" type="button" id="deleteDraftBtn" hidden>Delete draft</button>
         <span class="spacer"></span>
+        <button class="btn" type="button" id="downloadPhotosBtn" hidden>Download photos</button>
         <span class="admin-tools" id="adminTools" hidden><!-- for site admins adding recipes to the built-in library -->
-          <button class="btn" type="button" id="downloadPhotosBtn" hidden>Download photos</button>
           <button class="btn" type="button" id="copyCodeBtn">Copy as code</button>
         </span>
         <button class="btn btn-primary" type="submit">Save draft</button>
@@ -265,7 +267,9 @@
   <script src="guide.js"></script>
   <script src="config.js"></script>
   <script src="legal.js"></script>
+  <script src="community-safety.js"></script>
   <script src="community.js"></script>
+  <script src="account-data.js"></script>
   <script src="app.js"></script>
   <script src="community-ui.js"></script>
 </body>

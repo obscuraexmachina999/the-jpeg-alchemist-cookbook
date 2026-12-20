@@ -140,9 +140,16 @@
   const LS_DRAFTS = "fsr:drafts";
   const LS_LENSES = "fsr:lenses";
   const LS_DELETED = "fsr:deleted";   // ids of deleted drafts, so sync doesn't bring them back
-  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  let storageWarning = false;
+  const accountStore = AccountData.make({
+    getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v),
+    removeItem: k => localStorage.removeItem(k)
+  }, () => { storageWarning = true; const el = document.getElementById("storageWarning"); if (el) el.hidden = false; });
+  let accountScope = AccountData.GUEST, identityEpoch = 0;
+  accountStore.snapshot(accountScope); // migrate only the matching legacy scope
+  const load = (k, d) => accountStore.read(accountScope, k, d);
   const save = (k, v) => {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    accountStore.write(accountScope, k, v);
     if (window.CookBook && CookBook.onLocalChange) CookBook.onLocalChange(k);
   };
 
@@ -605,7 +612,7 @@
     const cam = (r.cameras || [])[0] || "this camera";
     const term = (label, k) => {
       const g = k === "filmSimulation" ? SIM_GUIDE[r.filmSimulation] : TERM_GUIDE[k];
-      return g ? `<button type="button" class="term" data-guide="${g}" title="What is ${esc(label)}?">${esc(label)}</button>` : esc(label);
+      return g ? `<button type="button" class="term" data-guide="${esc(g)}" title="What is ${esc(label)}?">${esc(label)}</button>` : esc(label);
     };
     const row = (label, v, k) => isSet(v) ? `<div><dt>${term(label, k)}</dt><dd>${esc(v)}</dd></div>`
       : `<div><dt>${term(label, k)}</dt><dd class="unset">${lacks(r, k) ? `Not on ${esc(cam).replace(/-/g, "\u2011")}` : "—"}</dd></div>`;
@@ -661,7 +668,7 @@
         ${section("How to shoot it", listBlock(r.howto))}
         ${section("Ratings", (r.ratings || []).length ? starTable(r.ratings) : "")}
         ${(r.story || []).length ? `<details class="story"><summary>The story behind it</summary>${renderBlocks(r.story)}</details>` : ""}
-        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${guideId}">${r.base ? "Read the full profile" : `About ${esc(simLabel(r.filmSimulation))}`} in the Guide →</button></p>` : ""}
+        ${guideId ? `<p class="guide-link"><button type="button" class="linkish" data-guide="${esc(guideId)}">${r.base ? "Read the full profile" : `About ${esc(simLabel(r.filmSimulation))}`} in the Guide →</button></p>` : ""}
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" data-copy-text="${esc(r.id)}">Copy settings</button>
@@ -772,8 +779,10 @@
     if (!imgs.length) return toast("Those files aren't images");
     toast(`Adding ${imgs.length} photo${imgs.length === 1 ? "" : "s"}…`);
     let failed = 0;
+    const epoch = identityEpoch;
     for (const f of imgs) {
-      try { state.editPhotos.push(await PhotoStore.add(f)); renderPhotoStrip(); }
+      if (epoch !== identityEpoch) return;
+      try { const ref = await PhotoStore.add(f); if (epoch !== identityEpoch) return; state.editPhotos.push(ref); renderPhotoStrip(); }
       catch { failed++; }
     }
     toast(failed ? `${failed} photo${failed === 1 ? "" : "s"} couldn't be read` : "Photos added");
@@ -880,7 +889,9 @@
   }
 
   function pruneDraftPhotos() {
-    PhotoStore.prune(state.drafts.flatMap(photosOf));
+    // Legacy storage shares one photo database across accounts. Do not prune
+    // it from one account's draft list: that could destroy another's photos.
+    PhotoStore.setReferences(state.drafts.flatMap(photosOf));
   }
 
   function recipeAsCode(r) {
@@ -1156,23 +1167,45 @@
   window.CookBook = Object.assign(window.CookBook || {}, {
     state, all, byId, esc, toast, copy, showView, openDetail, closeDetail, buildFilters, render,
     simLabel, photosOf, bodyOptions, KEYS: { favs: LS_FAVS, drafts: LS_DRAFTS, lenses: LS_LENSES, deleted: LS_DELETED },
-    // Replace local data (after a sync merge) without triggering another sync.
+    accountStore,
+    switchAccount(uid) {
+      const next = AccountData.scopeFor(uid);
+      if (next === accountScope) return;
+      identityEpoch++;
+      for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+      state.editingId = null; state.editPhotos = []; state.carry = {};
+      document.getElementById("editorForm").reset();
+      // Clear rendered private content before switching scopes.
+      for (const id of ["detailBody", "editorFields", "editorPreview", "bodyList", "lensList"]) {
+        document.getElementById(id).replaceChildren();
+      }
+      accountScope = next;
+      state.community = [];
+      const d = accountStore.snapshot(next);
+      this.setLocal({ favs: d.favourites, drafts: d.drafts, lenses: d.lenses, deleted: d.deleted });
+      if (storageWarning) toast("Browser storage is unavailable. Export your work before leaving.");
+    },
+    // Replace local data after a sync, without triggering another sync.
     setLocal({ favs, drafts, lenses, deleted }) {
-      const quiet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
+      const quiet = (k, v) => accountStore.write(accountScope, k, v);
       if (favs) { state.favs = new Set(favs); quiet(LS_FAVS, favs); }
       if (drafts) { state.drafts = drafts; quiet(LS_DRAFTS, drafts); }
       if (lenses) { state.lenses = lenses; quiet(LS_LENSES, lenses); gearCount(); if (!$("#viewGear").hidden) renderLenses(); }
       if (deleted) { state.deleted = deleted; quiet(LS_DELETED, deleted); }
+      if (drafts) PhotoStore.setReferences([...state.drafts.flatMap(photosOf), ...state.editPhotos]).then(render);
       buildFilters(); render();
     },
     setCommunity(list) { state.community = list; buildFilters(); render(); }
   });
+  // A live getter. (Object.assign above would copy a getter's value once, which
+  // froze the scope at "guest" and sent every member's sync to the guest data.)
+  Object.defineProperty(window.CookBook, "accountScope", { get: () => accountScope, enumerable: true, configurable: true });
 
   // ── Start ───────────────────────────────────────────────────
   buildFilters();
   render();
   // Uploaded photos load asynchronously; re-render once they're ready.
-  PhotoStore.loadAll().then(() => {
+  PhotoStore.setReferences(state.drafts.flatMap(photosOf)).then(() => {
     render();
     if ($("#detail").open) openFromHash();
     pruneDraftPhotos();

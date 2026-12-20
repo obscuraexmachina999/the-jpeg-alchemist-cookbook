@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds two throwaway Postgres databases and runs the security tests on both:
 #   fresh    supabase/schema.sql on an empty database (a new install)
-#   upgrade  the schema on main, then supabase/pre-production-hardening.sql
-#            (the path the live project will take)
+#   upgrade  the schema on main, then every file in supabase/migrations/ in
+#            order, applied twice (the path the live project will take)
 # It also checks both end up with identical policies and functions.
 # Needs a local Postgres 15+ you can reach as the "postgres" user (PGHOST).
 # Never run it against a real Supabase project.
@@ -18,9 +18,18 @@ for db in $fresh $upgrade; do
 done
 $P -d $fresh -f supabase/schema.sql 2>&1 | grep -v NOTICE || true
 git show "$BASE:supabase/schema.sql" | $P -d $upgrade 2>&1 | grep -v NOTICE || true
-$P -d $upgrade -f supabase/pre-production-hardening.sql 2>&1 | grep -v NOTICE || true
-# Running it twice must be harmless.
-$P -d $upgrade -f supabase/pre-production-hardening.sql 2>&1 | grep -v NOTICE || true
+# Running the migrations twice must be harmless.
+for pass in 1 2; do
+  for m in supabase/migrations/*.sql; do $P -d $upgrade -f "$m" 2>&1 | grep -v NOTICE || true; done
+done
+
+# schema.sql must carry an exact copy of every migration.
+for m in supabase/migrations/*.sql; do
+  python3 - "$m" <<'PY' || { echo "FAIL schema.sql is missing an exact copy of $m"; exit 1; }
+import sys; m = open(sys.argv[1]).read().rstrip("\n"); sys.exit(0 if m in open("supabase/schema.sql").read() else 1)
+PY
+done
+echo "PASS schema.sql contains an exact copy of every migration"
 
 dump() {
   $P -d "$1" -tA -c "select schemaname||'.'||tablename||' '||policyname||' '||cmd||' '||coalesce(qual,'')||' '||coalesce(with_check,'') from pg_policies order by 1" \

@@ -51,7 +51,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
       ok(chips.length === 2 && !chips.includes('X-T1'), 'lens picker shows only lenses: ' + chips);
     } else ok(false, 'new recipe button not found');
     // copy list + persistence
-    const store = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:lenses')));
+    const store = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:v2:guest:fsr:lenses')));
     ok(store.filter(x => x.kind === 'body').length === 2, 'cameras stored with kind body');
     const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     ok(!over, 'no horizontal overflow');

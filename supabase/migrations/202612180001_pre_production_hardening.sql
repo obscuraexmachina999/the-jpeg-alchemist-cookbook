@@ -1,7 +1,7 @@
 -- ── Pre-production hardening ─────────────────────────────────────────────
--- Upgrades a project already set up with schema.sql (including thumbs up).
--- Safe to run more than once. Also appended to the end of schema.sql, so a
--- fresh install gets the same result.
+-- Migration 1 of 2. Upgrades a project set up with the schema on main
+-- (including thumbs up). Safe to run more than once. Also appended to
+-- schema.sql, so a fresh install gets the same result.
 --
 --  1. Media paths must point into the owner's own storage folder
 --     (avatars, banners, feed images, shared-recipe photos and recipe image URLs).
@@ -225,5 +225,6 @@ revoke execute on function public.handle_new_user(), public.limit_links(), publi
   public.thread_counts(), public.thumb_counts(), public.thumbs_cleanup(), public.report_limits(),
   public.touch_updated(), public.mark_edited(), public.like_self(), public.report_self(), public.stamp_author()
   from public, anon, authenticated;
--- Only signed-in members can give a 📸, so visitors don't need this check.
+-- thumb_target_ok: 202612190001 grants it to anon and authenticated again,
+-- because its "thumbs are public" read policy calls it for visitors too.
 revoke execute on function public.thumb_target_ok(text, uuid) from public, anon;

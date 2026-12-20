@@ -2,8 +2,49 @@
 
 ## Pre-production (branch `claude/pre-production`, not yet merged or deployed)
 
-Needs `supabase/pre-production-hardening.sql` run on the live project before
-merging. See `docs/REMEDIATION-REPORT.md`.
+Includes the independent Codex remediation (phases 1 and 2), reconciled with
+the earlier hardening. Before merging, the two files in `supabase/migrations/`
+need applying to the live project, in order, after a staging run. See
+`supabase/migrations/README.md` and `docs/REMEDIATION-REPORT.md`.
+
+### Accounts and sync (Codex phases 1 and 2)
+- Each member's drafts, favourites and gear are cached separately in the
+  browser, apart from the guest's. Signing in no longer mixes in the guest's
+  data or another member's.
+- Sync writes only against the server version it last read, using a
+  conditional update on `updated_at`. When both sides changed, it stops and
+  says so instead of overwriting. New: "Download local drafts (JSON)" and
+  "Use server copy" (which keeps a recovery copy first).
+- An account change cancels uploads, posts, shares and syncs that are in
+  flight, so nothing is written to the wrong account.
+- "Sign out and clear cached account data" clears only that member's cache.
+- Account deletion empties the member's storage folder (all pages, nested
+  folders) before deleting the account. The database refuses deletion while
+  files remain.
+- Local photos only load for the drafts of the current account. Automatic
+  pruning of the shared photo store is off, so one account can't delete
+  another's photos.
+- A Content Security Policy (scripts from this site only; connections only to
+  this site and the Supabase project).
+- Fixed in the patch during integration: the account scope was frozen at
+  "guest" (`Object.assign` copied a getter's value), so no member's data ever
+  synced. Now a live property, with a browser regression suite.
+- Fixed in the patch during integration: under the new CSP, photos stored inline
+  (when a browser has no IndexedDB) couldn't be read for sharing.
+
+### Database (Codex phase 2, reconciled)
+- Suspended admins lose admin powers.
+- Posting, profile and link edits, and storage replacement need the current
+  terms accepted. `accept_terms()` accepts only the current version.
+- Hidden posts and threads also hide their likes and 📸. No reply edits in
+  hidden threads.
+- Per-author locks make the posting interval hold under parallel requests.
+  Report throttling is serialised per reporter.
+- Media-reference triggers on profiles, feed posts and shared recipes, as a
+  second line behind the policies.
+- Kept from the earlier hardening where the patch was looser: folder checks on
+  avatars, banners and replaced files. One report throttle, 5 per 10 minutes
+  (not the patch's 5 per minute).
 
 ### Security
 - Media ownership enforced in the database. Avatars, banners, feed images and
@@ -17,8 +58,9 @@ merging. See `docs/REMEDIATION-REPORT.md`.
   that point into the author's own folder.
 - Fixed a `javascript:` link injection through a recipe's "Link to original".
 - Fixed attribute injection and a page crash through star ratings.
-- Shared recipes are cleaned to known fields before display, so malformed
-  data can't break the recipe page.
+- Shared recipes are cleaned to known fields before display (one shared
+  cleaner, `community-safety.js`, with the same limits as the database), so
+  malformed data can't break the recipe page.
 - Suspended members can no longer edit their profile or links, or replace
   stored files.
 - Reports are throttled (5 per 10 minutes, 30 per day), and the same open
@@ -37,10 +79,14 @@ merging. See `docs/REMEDIATION-REPORT.md`.
   switch it off, bulk-confirm accounts, or add testers to the Supabase team.
 
 ### Tests
-- `tests/db`: 127 database checks, run on a fresh install and on the upgrade
-  from `main`. The run also confirms both paths end with identical rules.
-- `tests/e2e`: seven browser suites (157 checks) at desktop and phone sizes,
-  including new security regressions, EXIF stripping and data export.
+- Unit (offline, `node --test`): 27 tests (Codex's 19, plus 8 that keep browser
+  and database rules in step). A GitHub Actions workflow runs them on every push.
+- `tests/db`: database checks on a fresh install and on the upgrade from
+  `main` through the migrations, applied twice. The run also confirms both paths
+  end with identical rules, and that `schema.sql` holds exact copies of the
+  migrations.
+- `tests/e2e`: eight browser suites at desktop and phone sizes, including
+  security regressions, EXIF stripping, data export and account isolation.
 
 ## 2026-12-17 (live)
 - Likes, shown as 📸, on feed posts, comments, forum threads, forum replies and
