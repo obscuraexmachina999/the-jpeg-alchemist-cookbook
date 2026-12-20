@@ -1,6 +1,12 @@
 # Requirement: live authentication testing
 
-**Status:** not run. Everything here needs a real Supabase project with custom
+**Status:** not run. **Superseded by
+[`docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`](../LIVE-AUTH-VERIFICATION-CHECKLIST.md)**,
+which keeps every check below and adds rows for the upload gateway, private
+media and the API key change. Use that checklist. This page is kept for
+history.
+
+Everything here needs a real Supabase project with custom
 SMTP and real inboxes. Nothing in this branch has sent an email or signed in to
 the live project. Run it on **staging** first. Repeat the sign-up, reset and
 deletion rows on live after launch, using disposable accounts.

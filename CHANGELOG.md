@@ -3,9 +3,34 @@
 ## Pre-production (branch `claude/pre-production`, not yet merged or deployed)
 
 Includes the independent Codex remediation (phases 1 and 2), reconciled with
-the earlier hardening. Before merging, the two files in `supabase/migrations/`
-need applying to the live project, in order, after a staging run. See
-`supabase/migrations/README.md` and `docs/REMEDIATION-REPORT.md`.
+the earlier hardening, and private media with server-side metadata removal.
+Before merging, the four files in `supabase/migrations/` and the `media-upload`
+Edge Function need rolling out in the order given in
+`docs/STAGING-DEPLOYMENT.md`, staging first. Then work through
+`docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+
+### Private photos and server-side metadata removal
+- Photos are private. The `media` bucket is no longer public; the site shows
+  photos through signed links that last an hour. Links are signed in batches,
+  refreshed before they expire, and forgotten when the account changes.
+- Photos from a hidden post or recipe, replaced avatars and uploads never
+  posted can't be fetched by visitors or other members. The owner and admins
+  still see them; banned admins don't.
+- Uploads go through a new Edge Function, `media-upload`. It checks the
+  member's session and posting rights. It checks the real file type
+  (JPEG/PNG/WebP), so SVG, text or disguised files are refused. It strips
+  EXIF, GPS, XMP, IPTC, comments and text chunks without re-encoding, keeping
+  colour profiles. Members can no longer write to storage directly.
+- Uploads no longer set a one-year cache lifetime.
+- New docs: `docs/STAGING-DEPLOYMENT.md` (rollout order and rollback) and
+  `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md` (replaces
+  `docs/requirements/LIVE-AUTH-TESTING.md`).
+- New tests:
+  - unit tests for metadata stripping and the gateway;
+  - a Deno integration run of the real function;
+  - 16 database `media:` checks;
+  - the browser suite `media-privacy`;
+  - a CI job, `upload-gateway`.
 
 ### Accounts and sync (Codex phases 1 and 2)
 - Each member's drafts, favourites and gear are cached separately in the

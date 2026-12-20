@@ -1,7 +1,31 @@
 # Requirement: private media delivery
 
-**Status:** open. Not built on this branch. Blocks a public launch where hidden or
-deleted content must stop being viewable.
+**Status:** built and verified locally (December 2026); **not yet deployed or
+tested on Supabase**. Staging steps: `docs/STAGING-DEPLOYMENT.md`. Live checks:
+section C of `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+
+What was built:
+- `supabase/migrations/202612210001_media_read_policy.sql` adds
+  `public.media_visible()` and the `media: read visible files` policy.
+- `supabase/migrations/202612210002_private_media_and_upload_gateway.sql`
+  makes the bucket private.
+- The site (`community.js`) uses signed URLs, signed in batches of 100 with a
+  1-hour expiry. URLs are refreshed 10 minutes before they expire and dropped
+  when the account changes. `getPublicUrl` and the one-year `cacheControl` are
+  gone.
+- The demo backend mirrors the same rule.
+
+Tests: 16 `media:` database checks in `tests/db`, plus the browser suite
+`tests/e2e/media-privacy.js`.
+
+Differences from the plan below:
+- A banned member's current avatar, banner and unhidden posts stay visible,
+  because banning doesn't hide content.
+- Signed URLs already issued stay valid for up to an hour after content is
+  hidden.
+- `img-src https:` in the CSP isn't tightened yet.
+
+The original requirement follows.
 
 ## Why it's still open
 

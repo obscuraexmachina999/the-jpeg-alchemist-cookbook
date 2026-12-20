@@ -2,14 +2,17 @@
 
 - **Branch:** `claude/pre-production`. It's based on `main` at `c6626cb`, which
   is the live site.
-- **Status:** the consolidated candidate, held for Meredith's independent
-  review. Nothing is merged or deployed. The production database was not
+- **Status:** the consolidated candidate was approved in independent review,
+  and GitHub Actions passed on `8458155`. Since then, phase 3 (section 10)
+  added private media and server-side metadata removal. Held again for
+  Meredith's independent review. Nothing is merged or deployed. The production database was not
   changed: the only contact was one read-only run of Supabase's security
   advisor, in phase 1. No domain was bought or configured.
 - **Sources consolidated:**
   1. The pre-production hardening on this branch.
   2. The independent Codex remediation patch (`jacb-remediation-phase2.patch`),
      which covers Codex phases 1 and 2.
+  3. Phase 3: private media delivery and the upload gateway (section 10).
 
 ## 1. How the Codex patch was integrated
 
@@ -134,9 +137,17 @@ Browser test changes needed by the Codex design:
 
 ## 6. Live configuration and manual steps (owner, after review)
 
-1. **Migrations.** Apply both files in `supabase/migrations/` on a staging
-   copy first, then live, in order. Follow `supabase/migrations/README.md`
-   (backup, terms check, order). Don't rerun the whole `schema.sql` on live.
+1. **Rollout.** Follow `docs/STAGING-DEPLOYMENT.md`. In order:
+   - the four migrations;
+   - the `media-upload` Edge Function;
+   - the site;
+   - migration 4 last.
+
+   Do it on a staging project first, then live. Don't rerun the whole
+   `schema.sql` on live.
+1a. **API keys (deadline).** Legacy `anon`/`service_role` keys stop working at
+   the end of 2026. `config.js` must switch to the publishable key
+   (`sb_publishable_…`) before then. Test it on staging first.
 2. **CSP.** `index.html` pins `connect-src` to the live Supabase project. A
    staging site needs its own value. GitHub Pages can't send headers, so
    `frame-ancestors` (clickjacking protection) needs a host that can, or
@@ -154,9 +165,9 @@ Browser test changes needed by the Codex design:
 
 | Requirement | Document | Status |
 |---|---|---|
-| Private media delivery (private bucket, visibility-aware read policy, signed URLs) | `docs/requirements/MEDIA-PRIVACY.md` | Open. The bucket is still public. |
-| Server-side EXIF/GPS removal (upload gateway or quarantine) | `docs/requirements/SERVER-SIDE-EXIF.md` | Open. Stripping is browser-only. |
-| Live authentication testing (18 checks on staging with real inboxes) | `docs/requirements/LIVE-AUTH-TESTING.md` | Not run |
+| Private media delivery (private bucket, visibility-aware read policy, signed URLs) | `docs/requirements/MEDIA-PRIVACY.md` | Built and verified locally (phase 3). Not deployed. |
+| Server-side EXIF/GPS removal (upload gateway) | `docs/requirements/SERVER-SIDE-EXIF.md` | Built and verified locally (phase 3). Not deployed. |
+| Live authentication and media verification (staging, with real inboxes) | `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md` | Not run |
 
 ## 8. Other risks
 
@@ -193,5 +204,96 @@ Browser test changes needed by the Codex design:
   Only Chromium was tested, and phone sizes were emulated, not real devices.
 - That Resend's free plan covers launch. As understood: 3,000 emails a month
   and 100 a day. Confirm on Resend's pricing page.
-- That the GitHub Actions workflow passes on GitHub. It runs the same commands
-  that passed here, but it hasn't been seen running.
+- ~~That the GitHub Actions workflow passes on GitHub.~~ Confirmed: "Validate"
+  passed on `8458155`. The new `upload-gateway` job is unproven until this
+  push runs.
+
+## 10. Phase 3: private media and server-side metadata removal
+
+Requested after the review approved the consolidated candidate. Nothing in this
+phase has been deployed. The live database and storage weren't touched.
+
+### What was built
+
+| Part | Files |
+|---|---|
+| Read rule: owner and admins always; everyone else only while the file is a current avatar/banner or belongs to a visible post or recipe | `supabase/migrations/202612210001_media_read_policy.sql` (`media_visible()`, policy `media: read visible files`, GIN and partial indexes) |
+| Private bucket; no direct member uploads or replacements | `supabase/migrations/202612210002_private_media_and_upload_gateway.sql` |
+| Upload gateway (Edge Function, Deno) | `supabase/functions/media-upload/`: `index.ts` (entry point), `handler.mjs` (session, `can_post()`, origin, folder, 5 MB cap, storage write with the secret key), `strip.mjs` (type check by magic bytes; metadata removal at the byte level for JPEG, PNG and WebP) |
+| Site | `community.js`: uploads go through `functions.invoke("media-upload")`. Signed URLs are made in batches of 100, last 1 hour, are re-signed 10 minutes before expiry, and are dropped on an account change. `getPublicUrl` and the one-year `cacheControl` are gone. |
+| Demo backend | `demo-backend.js` mirrors the read rule, `createSignedUrls` and the gateway's responses. Direct uploads are refused. |
+| Docs | `docs/STAGING-DEPLOYMENT.md` (order and rollback) and `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md` (42 rows: accounts, gateway, private media, devices and keys). Requirement docs, READMEs and the CHANGELOG are updated. |
+
+What the stripper keeps and drops:
+
+| Format | Kept | Dropped |
+|---|---|---|
+| JPEG | JFIF (APP0), ICC colour profile (APP2), Adobe (APP14) | EXIF/XMP (APP1), IPTC (APP13), other APPn, comments, and anything after the end-of-image marker |
+| PNG | Image and colour chunks | `eXIf`, `tEXt`, `zTXt`, `iTXt`, `tIME` |
+| WebP | Image data | `EXIF` and `XMP ` chunks. The VP8X flags are cleared and the RIFF size is recomputed. |
+
+Malformed or unsupported files are refused (415) and nothing is stored: text,
+SVG, truncated JPEG, PNG without `IEND`, WebP without image data.
+
+### Test results (2026-12-20, this branch)
+
+| Suite | Result |
+|---|---|
+| Unit (`node --test tests/*.test.js`) | 39/39 pass (12 new: stripping all four fixtures, cross-checked with Pillow; ICC/JFIF kept; malformed files refused; gateway rules with fake clients) |
+| Gateway integration (`tests/functions/run.sh`, Deno 2.9) | 13/13 pass. The real `index.ts` against a fake Supabase: session checked with the publishable key, `can_post` run as the member, storage written with the secret key, clean bytes stored. Banned (403), forged token (401), bad folder (400), SVG (415) and other origin (403) are all refused with nothing stored. `deno check` passes. |
+| Database (`tests/db/run.sh`, Postgres 16) | 0 failures on both fresh install and upgrade. Policies, functions and constraints are identical; the schema copy check passes. 16 new `media:` checks, and the storage checks now confirm direct upload and replacement are refused and the bucket is private. |
+| Browser (`tests/e2e/run.sh`, Chromium, desktop and phone) | All 9 suites pass: community 52, gear 38, camera-pickers 6, signed-settings 7, likes 13, admin-tools 13, security 28, accounts 34, **media-privacy 40 (new)** |
+| exiftool on fixtures (before → after) | `meta.jpg` 11 → 0, `gps.jpg` 10 → 1 (the remaining tag is the file name), `meta.png` 11 → 0, `meta.webp` 11 → 0. Pillow confirms the pixels are identical. |
+
+### Verified vs assumed (phase 3)
+
+**Verified here:**
+- The read rule in Postgres with the storage stub.
+- The stripper on real files, checked by Pillow and exiftool.
+- The real function code under Deno against a fake HTTP Supabase.
+- The site against the demo backend in Chromium.
+- That the bundled supabase-js `functions.invoke` sends the member's token.
+
+**Assumed, not tested:**
+- That Supabase Storage applies `media: read visible files` when signing, the
+  same way the stub does.
+- That the Edge runtime serves `index.ts` unchanged (`npm:` import, provided
+  `SUPABASE_*` variables).
+- That `--no-verify-jwt` plus `auth.getUser(token)` is accepted with the new
+  publishable/secret keys.
+- That signed URLs work under the current CSP in Safari and Firefox.
+- That migration 4 on a bucket with existing files leaves those files intact.
+  It only flips the bucket's `public` flag and drops two policies.
+
+All of the above are covered by `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+
+### Risks and limits
+
+1. **Legacy API key deadline (high).** Legacy `anon` keys stop working at the
+   end of 2026. The live `config.js` uses one. Switch to the publishable key,
+   and test it on staging first (checklist D3).
+2. **Rollout order (high).** Migration 4 before the new site is live breaks
+   images and uploads on the old site. It's marked in the migration header,
+   the migrations README and the staging guide, and a rollback is given.
+3. **Signed URLs already issued** stay valid for up to an hour after a post is
+   hidden or a file deleted. To shorten this, lower `SIGN_SECONDS` in
+   `community.js`; the cost is more signing requests.
+4. **No upload rate limit in the gateway.** Posting rate limits apply to posts,
+   not to raw uploads. Supabase's function limits apply. Uploads that are never
+   posted stay private and count against the owner's storage. A clean-up job
+   for orphans is future work.
+5. **Banned members' content** stays visible (current avatar, banner, unhidden
+   posts). Moderators hide content separately. This differs from the original
+   requirement, which suggested hiding banned profiles' images.
+6. **Orientation.** The site's canvas re-encode already applies rotation, so
+   app uploads are unaffected. A file sent straight to the gateway loses its
+   EXIF orientation tag and may display rotated.
+7. **Listing.** Anyone can list the files they're allowed to read, which means
+   only visible files. Listing reveals nothing they couldn't already see.
+8. **Advisor.** Supabase's security advisor will flag `media_visible()` as a
+   SECURITY DEFINER function callable by `anon`. That's intended: it returns
+   only a boolean for a path, and the caller must already know the path.
+9. **CSP `img-src https:`** is still wide, because local draft previews use it.
+   Tightening it is future work.
+10. **Not tested on real Supabase.** See "Assumed" above. Staging must pass the
+    checklist before production.

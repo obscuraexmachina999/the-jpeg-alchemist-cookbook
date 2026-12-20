@@ -1,6 +1,29 @@
 # Requirement: server-side removal of photo metadata (EXIF/GPS)
 
-**Status:** open. Not built on this branch.
+**Status:** option A (upload gateway) built and verified locally (December
+2026); **not yet deployed or tested on Supabase**. Staging steps:
+`docs/STAGING-DEPLOYMENT.md`. Live checks: section B of
+`docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
+
+What was built:
+- `supabase/functions/media-upload/`:
+  - `strip.mjs` strips metadata at the byte level, with no re-encoding.
+  - `handler.mjs` checks the session, `can_post()`, size, folder, origin and
+    the real file type.
+  - `index.ts` is the Deno entry point.
+- Migration `202612210002` removes members' direct insert/update on Storage,
+  so the gateway is the only way in.
+
+Tests:
+- `tests/media-upload.test.js`: 12 tests, cross-checked with Pillow.
+- `tests/functions/run.sh`: the real function under Deno against a fake
+  Supabase, 13 checks.
+- `tests/db` (direct upload refused) and `tests/e2e/media-privacy.js`.
+
+On the fixtures, `exiftool` found 10–11 metadata tags before stripping and
+none after. The pixels are unchanged.
+
+The original requirement follows.
 
 ## What is verified today
 
