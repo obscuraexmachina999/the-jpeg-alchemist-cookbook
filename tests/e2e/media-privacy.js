@@ -1,7 +1,9 @@
 // Private media and the upload gateway, in the browser (demo backend, which
 // applies the same rules as the database). Images come from signed URLs only,
 // hidden or unposted files can't be signed by others, signed URLs aren't
-// reused across accounts, and uploads go through the media-upload function.
+// reused across accounts, uploads go through the media-upload function, and
+// only the media-sign function can sign (fixed 15-minute lifetime); direct
+// signing from the browser is refused for every role.
 // Nothing is sent to Supabase.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8765/';
@@ -27,7 +29,9 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
     };
     const signOut = async () => { await p.evaluate(async () => { await Community.signOut(); }); await p.waitForTimeout(600); };
     // Asks the backend directly, as anyone could, whether a file can be signed right now.
-    const canSign = path => p.evaluate(async path => { const r = await supabase.createClient().storage.from('media').createSignedUrls([path], 60); return !!r.data[0].signedUrl; }, path);
+    const canSign = path => p.evaluate(async path => { const r = await supabase.createClient().functions.invoke('media-sign', { body: { paths: [path] } }); return !r.error && r.data.urls.some(u => u.path === path); }, path);
+    // Storage's own signing, called straight from the browser, as an attacker would.
+    const canSignDirect = path => p.evaluate(async path => { const r = await supabase.createClient().storage.from('media').createSignedUrls([path], 315360000); return !!(r.data && r.data[0] && r.data[0].signedUrl); }, path);
     const feedImgs = async () => { await p.evaluate(() => { location.hash = 'feed'; }); await p.waitForTimeout(900);
       return p.$$eval('.post-images img', xs => xs.map(x => x.getAttribute('src'))); };
     const pngFile = () => p.evaluateHandle(() => new Promise(res => { const c = document.createElement('canvas'); c.width = 40; c.height = 30;
@@ -36,13 +40,20 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
     await p.goto(BASE); await p.waitForTimeout(900);
     const guestImgs = await feedImgs();
     ok(guestImgs.length > 0 && guestImgs.every(s => /^data:image\//.test(s)), `${label}: visitors see feed images through signed URLs (${guestImgs.length})`);
-    ok(await canSign('seed:3'), `${label}: a visible post's image can be signed by a visitor`);
+    ok(await canSign('seed:3'), `${label}: a visible post's image can be signed by a visitor (through media-sign)`);
+    ok(!(await canSignDirect('seed:3')), `${label}: visitors can't sign directly with Storage (10-year link refused)`);
+    const life = await p.evaluate(async () => (await supabase.createClient().functions.invoke('media-sign', { body: { paths: ['seed:3'], expiresIn: 315360000 } })).data.expiresIn);
+    ok(life === 900, `${label}: lifetime is fixed at 15 minutes whatever the caller asks (${life})`);
+    await p.reload(); const fresh = await feedImgs();
+    const batches = await p.evaluate(() => window.__demoSignBatches || []);
+    ok(fresh.length > 1 && batches.some(n => n >= fresh.length), `${label}: a page of ${fresh.length} feed images is signed in one request (batches: ${batches.join(',')})`);
 
     // The first account in demo mode is an admin.
     await signUp(`media_admin_${label}`, `admin-${label}@example.com`);
     const post = await p.evaluate(() => JSON.parse(localStorage.getItem('fsr:demo:db')).feed_posts.find(x => (x.images || []).includes('seed:3')).id);
     await p.evaluate(async id => { await Community.moderate('post', id, 'hide'); }, post);
     ok(await canSign('seed:3'), `${label}: admins can still sign a hidden post's image`);
+    ok(!(await canSignDirect('seed:3')), `${label}: admins can't sign directly with Storage either`);
     await p.evaluate(() => Community.feed({}).then(() => null));   // admins' feed includes hidden posts
     ok(await p.evaluate(() => !!Community.mediaUrl('seed:3')), `${label}: admin sees the hidden post's image`);
     await signOut();
@@ -60,6 +71,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
     const path = await p.evaluate(async f => Community.upload(f, 'feed'), file);
     ok(new RegExp(`^${uid}/feed/[0-9a-f-]{36}\\.jpg$`).test(path), `${label}: upload through the gateway returns a path in the member's folder: ${path}`);
     ok(await p.evaluate(path => /^data:image\/jpeg/.test(Community.mediaUrl(path)), path), `${label}: own new upload is signed for its owner`);
+    ok(!(await canSignDirect(path)), `${label}: owners can't sign their own files directly with Storage`);
     const bad = await p.evaluate(async () => { try { await Community.upload(new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }), 'feed'); return 'accepted'; } catch (e) { return e.message; } });
     ok(bad !== 'accepted', `${label}: non-image refused in the browser: ${bad}`);
     const gw = await p.evaluate(async () => { const r = await supabase.createClient().functions.invoke('media-upload', { body: new Blob(['<svg/>']), headers: { 'X-JACB-Folder': 'feed' } });

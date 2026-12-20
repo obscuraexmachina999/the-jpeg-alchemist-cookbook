@@ -366,12 +366,21 @@
       || db.feed_posts.some(x => !x.is_hidden && (x.images || []).includes(path))
       || db.shared_recipes.some(x => !x.is_hidden && (x.photos || []).includes(path));
   }
-  // Stand-in for the media-upload Edge Function: same checks and answers, minus
-  // the metadata stripping (tested separately in tests/media-upload.test.js).
+  // Stand-ins for the media-upload and media-sign Edge Functions: same checks
+  // and answers, minus the metadata stripping and the upload quota (tested in
+  // tests/media-upload.test.js, tests/functions and tests/db).
   const fnError = (status, message) => ({ data: null, error: Object.assign(new Error("Edge Function returned a non-2xx status code"),
     { name: "FunctionsHttpError", context: new Response(JSON.stringify({ error: message }), { status, headers: { "Content-Type": "application/json" } }) }) });
   const functions = {
     async invoke(name, { body, headers = {} } = {}) {
+      if (name === "media-sign") {
+        const paths = (typeof body === "string" ? JSON.parse(body) : body || {}).paths;
+        if (!Array.isArray(paths)) return fnError(400, "Expected {\"paths\": [...]}.");
+        if (paths.length > 100) return fnError(413, "At most 100 photos at once.");
+        (window.__demoSignBatches = window.__demoSignBatches || []).push(paths.length);
+        const urls = paths.filter(p => typeof p === "string" && mediaVisible(p) && fileUrl(p)).map(p => ({ path: p, signedUrl: fileUrl(p) }));
+        return { data: { expiresIn: 900, urls, denied: paths.filter(p => !urls.some(u => u.path === p)) }, error: null };
+      }
       if (name !== "media-upload") return fnError(404, "Function not found");
       const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
       if (!uid()) return fnError(401, "Please sign in first.");
@@ -389,17 +398,22 @@
     }
   };
   const storage = {
-    from() {
+    from(bucket) {
+      // Nothing is ever quarantined in the demo (there's no janitor): that bucket is empty.
+      if (bucket === "media-quarantine") return {
+        async list() { return { data: [], error: null }; },
+        async remove() { return { data: [], error: null }; },
+        async createSignedUrls(paths) { return { data: paths.map(path => ({ path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" })), error: null }; }
+      };
       return {
         // As on the live project: members can't write to storage directly; uploads go
         // through the media-upload function (functions.invoke below).
         async upload() { return err("new row violates row-level security policy"); },
         getPublicUrl(path) { window.__demoPublicUrlCalls = (window.__demoPublicUrlCalls || 0) + 1; return { data: { publicUrl: fileUrl(path) } }; },
-        // Same rule as public.media_visible() in the database.
+        // As on the live project (202612220001): browsers can't sign media URLs;
+        // only the media-sign function can, with a fixed 15-minute lifetime.
         async createSignedUrls(paths) {
-          return { data: paths.map(path => mediaVisible(path) && fileUrl(path)
-            ? { path, signedUrl: fileUrl(path), error: null }
-            : { path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" }), error: null };
+          return { data: paths.map(path => ({ path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" })), error: null };
         },
         async remove(paths) { paths.forEach(p => { if (uid() && p.startsWith(uid() + "/")) delete files[p]; }); persist(); return { data: [], error: null }; },
         async list(prefix, { limit = 100, offset = 0 } = {}) {

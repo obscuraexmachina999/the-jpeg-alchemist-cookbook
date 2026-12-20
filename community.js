@@ -115,12 +115,14 @@ window.Community = (() => {
 
   // ── Media ─────────────────────────────────────────────────────
   // The media bucket is private. Images are shown through short-lived signed
-  // URLs, and the database decides who may sign which file (owner and admins
-  // always; everyone else only while the file is a current avatar or banner,
-  // or belongs to a visible post or shared recipe). Every loader below signs
-  // the paths in its rows in one batch before returning, so rendering can stay
-  // synchronous: mediaUrl() only reads this cache.
-  const SIGN_SECONDS = 3600, RESIGN_BEFORE_MS = 10 * 60 * 1000;
+  // URLs made by the media-sign Edge Function, which signs with a fixed
+  // 15-minute lifetime; browsers can't sign media themselves. The database
+  // decides who may see which file (owner and admins always; everyone else
+  // only while the file is a current avatar or banner, or belongs to a visible
+  // post or shared recipe). Every loader below signs the paths in its rows in
+  // one batch before returning, so rendering can stay synchronous: mediaUrl()
+  // only reads this cache.
+  const RESIGN_BEFORE_MS = 3 * 60 * 1000;
   const signed = new Map();      // path -> { url, until }
   let signEpoch = 0;
   function forgetSignedUrls() { signed.clear(); signEpoch++; }
@@ -139,13 +141,18 @@ window.Community = (() => {
     const epoch = signEpoch, now = Date.now();
     const need = [...mediaPathsIn(rows)].filter(p => { const c = signed.get(p); return !c || c.until - now < RESIGN_BEFORE_MS; });
     for (let i = 0; i < need.length; i += 100) {
-      const { data, error } = await sb.storage.from("media").createSignedUrls(need.slice(i, i + 100), SIGN_SECONDS);
+      const batch = need.slice(i, i + 100), asked = Date.now();
+      const { data, error } = await sb.functions.invoke("media-sign", { body: { paths: batch } });
       if (epoch !== signEpoch) return rows;          // account changed meanwhile: don't keep these
-      if (error) { console.warn("Couldn't sign images", error.message || error); continue; }
-      for (const r of data || []) {
-        if (r && r.path && r.signedUrl && !r.error) signed.set(r.path, { url: r.signedUrl, until: Date.now() + SIGN_SECONDS * 1000 - 60000 });
-        else if (r && r.path) signed.delete(r.path);  // not (or no longer) allowed to see it
+      if (error || !data || !Array.isArray(data.urls)) { console.warn("Couldn't sign images", (error && error.message) || error); continue; }
+      const lifetime = Math.min(Number(data.expiresIn) || 0, 900) * 1000;
+      const got = new Set();
+      for (const r of data.urls) {
+        if (r && batch.includes(r.path) && typeof r.signedUrl === "string" && r.signedUrl.startsWith(cfg.demo ? "" : String(cfg.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/sign/media/")) {
+          signed.set(r.path, { url: r.signedUrl, until: asked + lifetime - 30000 }); got.add(r.path);
+        }
       }
+      batch.forEach(p => { if (!got.has(p)) signed.delete(p); });   // not (or no longer) allowed to see it
     }
     return rows;
   }
@@ -388,6 +395,9 @@ window.Community = (() => {
     const uid = session && session.user.id;
     requireUser(uid);
     await CommunitySafety.clearMedia(sb.storage.from("media"), uid, requireUser);
+    requireUser(uid);
+    // Files the clean-up moved aside (media-janitor) are the member's too.
+    await CommunitySafety.clearMedia(sb.storage.from("media-quarantine"), uid, requireUser);
     requireUser(uid);
     must(await sb.rpc("delete_my_account"));
     requireUser(uid);
