@@ -1,0 +1,46 @@
+From ba39aae84f9777c4cb7228073c74594daf280023 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 20:26:31 +0000
+Subject: [PATCH] Switch the site to Supabase's publishable API key
+
+Replaces the legacy anon JWT in config.js with the project's publishable
+key (sb_publishable_...). Supabase supports legacy anon keys only until the
+end of 2026. Same privileges as the anon key: row-level security is
+unchanged. The bundled supabase-js (2.120.1) recognises the new format.
+Config-only; no other file changes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019bTZdkaB9U2pERcNhwYu4c
+---
+ config.js | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/config.js b/config.js
+index 5707a00..3c3a44a 100644
+--- a/config.js
++++ b/config.js
+@@ -3,15 +3,17 @@
+  *
+  * Accounts, profiles, the feed, the forum, sync and recipe sharing switch on
+  * when these two values are filled in. Find them in your Supabase project:
+- * Project Settings → API. The anon key is meant to be public; your data is
+- * protected by the security rules in supabase/schema.sql.
+- * Never put the service_role key here.
++ * Settings → API Keys → "Publishable and secret API keys". The publishable
++ * key (sb_publishable_…) is meant to be public; your data is protected by the
++ * security rules in supabase/schema.sql. (The setting is still called
++ * supabaseAnonKey; Supabase supports legacy anon keys only until the end of 2026.)
++ * Never put a secret key (sb_secret_…) or the service_role key here.
+  *
+  * Setup steps are in README.md ("Turning on accounts and the community").
+  */
+ window.CB_CONFIG = {
+   supabaseUrl: "https://fhmbhxqaiqarkytpuxgt.supabase.co",       // e.g. "https://abcdefghijkl.supabase.co"
+-  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZobWJoeHFhaXFhcmt5dHB1eGd0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NzQ1NjEsImV4cCI6MjExMzA1MDU2MX0.cvbMGi92kiyOiQYvMWqJ4u9ucU-nIW_7HqgrOFFd_uA",   // the long "anon public" key
++  supabaseAnonKey: "sb_publishable_DDqDF2DYAOAmcVftS7_CrQ_bUH27Ew4",   // the publishable key
+   siteUrl: "https://obscuraexmachina999.github.io/the-jpeg-alchemist-cookbook/",           // optional: your site's address, e.g. "https://yourname.github.io/the-jpeg-alchemist-cookbook/"
+   demo: false            // true = try the community features with a pretend, in-browser backend (nothing is saved online)
+ };
+-- 
+2.43.0
+
