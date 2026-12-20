@@ -11,7 +11,7 @@ trap 'kill $SERVER' EXIT
 sleep 1
 export BASE="http://localhost:$PORT/"
 status=0
-for t in community gear camera-pickers signed-settings likes admin-tools security accounts; do
+for t in community gear camera-pickers signed-settings likes admin-tools security accounts media-privacy; do
   out=$(node "tests/e2e/$t.js" 2>&1)
   if echo "$out" | grep -q "ALL PASSED"; then echo "PASS $t ($(echo "$out" | grep -c '^PASS') checks)"
   else echo "FAIL $t"; echo "$out" | grep -E "^FAIL|Error" | head -10; status=1; fi

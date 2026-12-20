@@ -357,15 +357,50 @@
 
   // ── Storage ──────────────────────────────────────────────────
   const toDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  const fileUrl = path => /^seed:\d+$/.test(path) ? seedImage(Number(path.slice(5))) : files[path] || "";
+  function mediaVisible(path) {
+    const me = uid(), p = me && profile(me);
+    if (me && path.startsWith(me + "/")) return true;
+    if (p && p.is_admin && !p.is_banned) return true;
+    return db.profiles.some(x => x.avatar_path === path || x.banner_path === path)
+      || db.feed_posts.some(x => !x.is_hidden && (x.images || []).includes(path))
+      || db.shared_recipes.some(x => !x.is_hidden && (x.photos || []).includes(path));
+  }
+  // Stand-in for the media-upload Edge Function: same checks and answers, minus
+  // the metadata stripping (tested separately in tests/media-upload.test.js).
+  const fnError = (status, message) => ({ data: null, error: Object.assign(new Error("Edge Function returned a non-2xx status code"),
+    { name: "FunctionsHttpError", context: new Response(JSON.stringify({ error: message }), { status, headers: { "Content-Type": "application/json" } }) }) });
+  const functions = {
+    async invoke(name, { body, headers = {} } = {}) {
+      if (name !== "media-upload") return fnError(404, "Function not found");
+      const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+      if (!uid()) return fnError(401, "Please sign in first.");
+      if (!canPost()) return fnError(403, "Your account can't upload right now (suspended, or the current terms aren't accepted yet).");
+      const folder = h["x-jacb-folder"];
+      if (!["avatar", "banner", "feed", "recipes"].includes(folder)) return fnError(400, "Unknown upload folder.");
+      const b = new Uint8Array(await body.arrayBuffer());
+      if (b.length > 5 * 1024 * 1024) return fnError(413, "That image is too large (5 MB at most).");
+      const type = b[0] === 0xff && b[1] === 0xd8 ? ["image/jpeg", "jpg"] : b[0] === 0x89 && b[1] === 0x50 ? ["image/png", "png"]
+        : String.fromCharCode(...b.subarray(8, 12)) === "WEBP" ? ["image/webp", "webp"] : null;
+      if (!type) return fnError(415, "Only JPEG, PNG or WebP images can be uploaded.");
+      const path = `${uid()}/${folder}/${uuid()}.${type[1]}`;
+      files[path] = await toDataUrl(new Blob([b], { type: type[0] })); persist();
+      return { data: { path, type: type[0], removed: 0 }, error: null };
+    }
+  };
   const storage = {
     from() {
       return {
-        async upload(path, blob) {
-          if (!uid() || !path.startsWith(uid() + "/")) return err("new row violates row-level security policy");
-          files[path] = await toDataUrl(blob); persist();
-          return { data: { path }, error: null };
+        // As on the live project: members can't write to storage directly; uploads go
+        // through the media-upload function (functions.invoke below).
+        async upload() { return err("new row violates row-level security policy"); },
+        getPublicUrl(path) { window.__demoPublicUrlCalls = (window.__demoPublicUrlCalls || 0) + 1; return { data: { publicUrl: fileUrl(path) } }; },
+        // Same rule as public.media_visible() in the database.
+        async createSignedUrls(paths) {
+          return { data: paths.map(path => mediaVisible(path) && fileUrl(path)
+            ? { path, signedUrl: fileUrl(path), error: null }
+            : { path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" }), error: null };
         },
-        getPublicUrl(path) { return { data: { publicUrl: /^seed:\d+$/.test(path) ? seedImage(Number(path.slice(5))) : files[path] || "" } }; },
         async remove(paths) { paths.forEach(p => { if (uid() && p.startsWith(uid() + "/")) delete files[p]; }); persist(); return { data: [], error: null }; },
         async list(prefix, { limit = 100, offset = 0 } = {}) {
           const entries = new Map();
@@ -379,5 +414,5 @@
     }
   };
 
-  window.supabase = { createClient: () => ({ auth, storage, from: t => new Query(t), rpc }) };
+  window.supabase = { createClient: () => ({ auth, storage, functions, from: t => new Query(t), rpc }) };
 })();

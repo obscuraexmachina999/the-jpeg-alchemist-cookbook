@@ -22,6 +22,7 @@ window.Community = (() => {
     session = next;
     if (oldUid !== nextUid) {
       me = null;
+      forgetSignedUrls();   // signed URLs depend on who asked for them
       if (api.onIdentityChange) api.onIdentityChange(nextUid);
     }
   }
@@ -91,6 +92,7 @@ window.Community = (() => {
     const uid = session && session.user.id;
     if (!uid) { me = null; return; }
     const { data } = await sb.from("profiles").select(PROFILE_COLS).eq("id", uid).maybeSingle();
+    await signMedia(data);
     if (session && session.user.id === uid) me = data || null;
   }
 
@@ -112,11 +114,53 @@ window.Community = (() => {
   async function acceptTerms(version) { must(await sb.rpc("accept_terms", { p_version: version })); }
 
   // ── Media ─────────────────────────────────────────────────────
+  // The media bucket is private. Images are shown through short-lived signed
+  // URLs, and the database decides who may sign which file (owner and admins
+  // always; everyone else only while the file is a current avatar or banner,
+  // or belongs to a visible post or shared recipe). Every loader below signs
+  // the paths in its rows in one batch before returning, so rendering can stay
+  // synchronous: mediaUrl() only reads this cache.
+  const SIGN_SECONDS = 3600, RESIGN_BEFORE_MS = 10 * 60 * 1000;
+  const signed = new Map();      // path -> { url, until }
+  let signEpoch = 0;
+  function forgetSignedUrls() { signed.clear(); signEpoch++; }
+  const MEDIA_KEYS = new Set(["avatar_path", "banner_path", "images", "photos"]);
+  function mediaPathsIn(x, out = new Set()) {
+    if (Array.isArray(x)) x.forEach(v => mediaPathsIn(v, out));
+    else if (x && typeof x === "object") {
+      for (const [k, v] of Object.entries(x)) {
+        if (MEDIA_KEYS.has(k)) [].concat(v || []).forEach(p => { const m = CommunitySafety.mediaPath(p, cfg.supabaseUrl, cfg.demo); if (m) out.add(m); });
+        else if (k !== "recipe" && v && typeof v === "object") mediaPathsIn(v, out);   // recipe JSON holds no live media
+      }
+    }
+    return out;
+  }
+  async function signMedia(rows) {
+    const epoch = signEpoch, now = Date.now();
+    const need = [...mediaPathsIn(rows)].filter(p => { const c = signed.get(p); return !c || c.until - now < RESIGN_BEFORE_MS; });
+    for (let i = 0; i < need.length; i += 100) {
+      const { data, error } = await sb.storage.from("media").createSignedUrls(need.slice(i, i + 100), SIGN_SECONDS);
+      if (epoch !== signEpoch) return rows;          // account changed meanwhile: don't keep these
+      if (error) { console.warn("Couldn't sign images", error.message || error); continue; }
+      for (const r of data || []) {
+        if (r && r.path && r.signedUrl && !r.error) signed.set(r.path, { url: r.signedUrl, until: Date.now() + SIGN_SECONDS * 1000 - 60000 });
+        else if (r && r.path) signed.delete(r.path);  // not (or no longer) allowed to see it
+      }
+    }
+    return rows;
+  }
   const mediaUrl = value => {
     const path = CommunitySafety.mediaPath(value, cfg.supabaseUrl, cfg.demo);
-    return path ? sb.storage.from("media").getPublicUrl(path).data.publicUrl : "";
+    const hit = path && signed.get(path);
+    return hit && hit.until > Date.now() ? hit.url : "";
   };
-  const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  // Uploads go through the media-upload Edge Function, which checks the file
+  // and strips metadata (EXIF/GPS) on the server before storing it. The photo
+  // is also re-encoded here first, so it's already small and clean.
+  async function functionError(error) {
+    try { const body = await error.context.json(); if (body && body.error) return body.error; } catch { /* not JSON */ }
+    return friendly(error);
+  }
   async function upload(fileOrBlob, folder, max = 2048) {
     const uid = session && session.user.id;
     requireUser(uid);
@@ -125,9 +169,12 @@ window.Community = (() => {
     if (blob.size > 4.8e6) blob = await PhotoStore.compress(fileOrBlob, Math.round(max * 0.7), 0.8);
     requireUser(uid);
     if (blob.size > 5242880) throw new Error("The resized image is too large.");
-    const path = `${uid}/${folder}/${rid()}.jpg`;
-    must(await sb.storage.from("media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }));
+    const { data, error } = await sb.functions.invoke("media-upload", { body: blob, headers: { "Content-Type": "image/jpeg", "X-JACB-Folder": folder } });
     requireUser(uid);
+    if (error) throw new Error(await functionError(error));
+    const path = data && data.path;
+    if (typeof path !== "string" || !path.startsWith(`${uid}/${folder}/`) || !CommunitySafety.mediaPath(path, cfg.supabaseUrl, cfg.demo)) throw new Error("Upload failed. Please try again.");
+    await signMedia({ images: [path] });
     return path;
   }
   async function removeMedia(paths) {
@@ -137,7 +184,7 @@ window.Community = (() => {
 
   // ── Profiles and links ────────────────────────────────────────
   async function profileByUsername(username) {
-    return must(await sb.from("profiles").select(PROFILE_COLS).ilike("username", username).maybeSingle());
+    return signMedia(must(await sb.from("profiles").select(PROFILE_COLS).ilike("username", username).maybeSingle()));
   }
   async function updateProfile(fields) {
     const allowed = ["username", "display_name", "bio", "camera", "location", "avatar_path", "banner_path", "theme"];
@@ -165,6 +212,7 @@ window.Community = (() => {
       const set = new Set(liked.map(l => l.post_id));
       posts.forEach(p => { p.liked = set.has(p.id); });
     }
+    await signMedia(posts);
     return { posts, more: posts.length === PAGE };
   }
   async function createPost({ files, caption, recipeRef, recipeName }) {
@@ -186,7 +234,7 @@ window.Community = (() => {
     else must(await sb.from("feed_likes").delete().eq("post_id", postId).eq("user_id", session.user.id));
   }
   async function comments(postId) {
-    return markThumbs("comment", must(await sb.from("feed_comments").select(`id, post_id, author_id, body, is_hidden, thumbs_count, created_at, ${AUTHOR}`).eq("post_id", postId).order("created_at")));
+    return signMedia(await markThumbs("comment", must(await sb.from("feed_comments").select(`id, post_id, author_id, body, is_hidden, thumbs_count, created_at, ${AUTHOR}`).eq("post_id", postId).order("created_at"))));
   }
 
   // ── Thumbs up (comments, threads, replies, shared recipes) ────
@@ -222,14 +270,15 @@ window.Community = (() => {
     if (category) q = q.eq("category_id", category).order("is_pinned", { ascending: false });
     q = q.order("last_post_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
     const list = must(await q) || [];
+    await signMedia(list);
     return { threads: list, more: list.length === PAGE };
   }
   async function thread(id) {
     const t = must(await sb.from("forum_threads").select(THREAD_COLS).eq("id", id).maybeSingle());
-    return t ? (await markThumbs("thread", [t]))[0] : t;
+    return t ? (await signMedia(await markThumbs("thread", [t])))[0] : t;
   }
   async function replies(threadId) {
-    return markThumbs("reply", must(await sb.from("forum_posts").select(`id, thread_id, author_id, body, is_hidden, thumbs_count, created_at, edited_at, ${AUTHOR}`).eq("thread_id", threadId).order("created_at")));
+    return signMedia(await markThumbs("reply", must(await sb.from("forum_posts").select(`id, thread_id, author_id, body, is_hidden, thumbs_count, created_at, edited_at, ${AUTHOR}`).eq("thread_id", threadId).order("created_at"))));
   }
   async function createThread(fields) {
     const keep = ["category_id", "title", "body", "place_name", "place_region", "place_best_time", "place_map_url"];
@@ -247,7 +296,7 @@ window.Community = (() => {
   async function sharedRecipes({ authorId = null } = {}) {
     let q = sb.from("shared_recipes").select(RECIPE_COLS).order("created_at", { ascending: false }).limit(300);
     if (authorId) q = q.eq("author_id", authorId);
-    return markThumbs("recipe", must(await q));
+    return signMedia(await markThumbs("recipe", must(await q)));
   }
   // Publish (or update) a local draft. Its device-only photos are uploaded first.
   async function shareRecipe(draft) {
