@@ -16,3 +16,19 @@ jobs:
         run: for file in *.js tests/*.js; do node --check "$file" || exit 1; done
       - name: Offline regression tests
         run: node --test tests/*.test.js
+  upload-gateway:
+    # The media-upload Edge Function, type-checked and run under Deno against a
+    # fake Supabase server. Never contacts a real project.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the Edge Function
+        run: deno check supabase/functions/media-upload/index.ts
+      - name: Gateway integration test
+        run: bash tests/functions/run.sh
