@@ -209,3 +209,21 @@ begin
 end $$;
 revoke all on function public.moderate(text, uuid, text, text) from public, anon;
 grant execute on function public.moderate(text, uuid, text, text) to authenticated;
+
+-- 9. Supabase security advisor clean-up ------------------------------------
+-- Pin the search path on small helper and trigger functions.
+alter function public.touch_updated() set search_path = public;
+alter function public.mark_edited() set search_path = public;
+alter function public.like_self() set search_path = public;
+alter function public.report_self() set search_path = public;
+alter function public.owns_media_path(text, text) set search_path = public;
+alter function public.owns_media_paths(text[], text) set search_path = public;
+alter function public.valid_recipe(jsonb, uuid) set search_path = public;
+-- Trigger functions only run as triggers; nobody needs to call them through the API.
+-- (Triggers still fire: Postgres doesn't check EXECUTE when a trigger runs.)
+revoke execute on function public.handle_new_user(), public.limit_links(), public.rate_limit(), public.feed_counts(),
+  public.thread_counts(), public.thumb_counts(), public.thumbs_cleanup(), public.report_limits(),
+  public.touch_updated(), public.mark_edited(), public.like_self(), public.report_self(), public.stamp_author()
+  from public, anon, authenticated;
+-- Only signed-in members can give a 📸, so visitors don't need this check.
+revoke execute on function public.thumb_target_ok(text, uuid) from public, anon;

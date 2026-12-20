@@ -200,6 +200,12 @@ t('cannot delete another member\'s reply', f"delete from forum_posts where autho
 t('cannot edit another member\'s thread', f"update forum_threads set body='x' where author_id <> '{A}' returning id", 'authenticated', A, val='')
 t('cannot remove another member\'s thumbs up', f"delete from thumbs where user_id <> '{A}' returning user_id", 'authenticated', A, val='')
 t('cannot delete another member\'s files', f"delete from storage.objects where name not like '{A}/%' returning name", 'authenticated', A, val='')
+# advisor clean-up: trigger functions aren't callable through the API
+for fn in ['handle_new_user', 'feed_counts', 'thumb_counts', 'rate_limit', 'report_limits']:
+    t(f'api: {fn}() not callable by visitors', f"select public.{fn}()", 'anon', ok=False, err='permission denied')
+    t(f'api: {fn}() not callable by members', f"select public.{fn}()", 'authenticated', A, ok=False, err='permission denied')
+t('api: thumb check not callable by visitors', f"select public.thumb_target_ok('thread', gen_random_uuid())", 'anon', ok=False, err='permission denied')
+t('triggers still fire after revoke (new thread counts reply)', f"select reply_count > 0 from forum_threads where title like 'Sunrise%'", val='t')
 # erasure
 t('delete my account', "select delete_my_account()", 'authenticated', A)
 t('profile gone', f"select count(*) from profiles where id='{A}'", val=0)
