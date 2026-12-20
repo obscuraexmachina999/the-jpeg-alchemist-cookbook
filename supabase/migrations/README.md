@@ -18,7 +18,7 @@ Nothing here has been run on the live project. When the branch has been reviewed
 The full order, including the Edge Function and the site, is in
 `docs/STAGING-DEPLOYMENT.md`. In short:
 
-1. Take a backup (Database → Backups) and a list of the files in Storage.
+1. Take a backup. The free plan has no dashboard backups, so use `supabase db dump`, a manifest of the Storage files, and an offline copy of the files. See plan 3 in `docs/MEDIA-HARDENING-PLANS.md`.
 2. Run the files, in order, on a **staging** Supabase project made from the
    same `main` schema first. Then work through
    `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.

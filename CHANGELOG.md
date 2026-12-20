@@ -9,6 +9,19 @@ Edge Function need rolling out in the order given in
 `docs/STAGING-DEPLOYMENT.md`, staging first. Then work through
 `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
 
+### Documentation review of `e6bfd45` (docs only)
+- New `docs/MEDIA-HARDENING-PLANS.md`:
+  - four plans: server-enforced signed URL expiry; upload quotas and orphan
+    clean-up; offline backups and a privacy-preserving rollback; complete
+    staging isolation;
+  - staging prerequisites listed separately from production blockers.
+- Corrected:
+  - the signed URL lifetime claim;
+  - the API key deadline wording, now matching Supabase's current guide;
+  - the backup step (the free plan has no dashboard backups);
+  - the rollback, which now has tiers and doesn't make photos public by
+    default.
+
 ### Private photos and server-side metadata removal
 - Photos are private. The `media` bucket is no longer public; the site shows
   photos through signed links that last an hour. Links are signed in batches,

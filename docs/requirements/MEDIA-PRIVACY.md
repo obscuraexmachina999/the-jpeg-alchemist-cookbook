@@ -21,8 +21,11 @@ Tests: 16 `media:` database checks in `tests/db`, plus the browser suite
 Differences from the plan below:
 - A banned member's current avatar, banner and unhidden posts stay visible,
   because banning doesn't hide content.
-- Signed URLs already issued stay valid for up to an hour after content is
-  hidden.
+- Signed URLs already issued stay valid until they expire. The site's own
+  links last 1 hour, but the expiry is chosen by whoever signs. At `e6bfd45`
+  any viewer can sign a visible file for any lifetime. Plan 1 in
+  `docs/MEDIA-HARDENING-PLANS.md` moves signing to the server with a fixed
+  cap; it's a production blocker.
 - `img-src https:` in the CSP isn't tightened yet.
 
 The original requirement follows.

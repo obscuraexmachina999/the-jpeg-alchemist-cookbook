@@ -5,7 +5,8 @@
 - **Status:** the consolidated candidate was approved in independent review,
   and GitHub Actions passed on `8458155`. Since then, phase 3 (section 10)
   added private media and server-side metadata removal. Held again for
-  Meredith's independent review. Nothing is merged or deployed. The production database was not
+  Meredith's independent review. Section 11 records the documentation review
+  of `e6bfd45`: four hardening plans and the corrections that came from it. Nothing is merged or deployed. The production database was not
   changed: the only contact was one read-only run of Supabase's security
   advisor, in phase 1. No domain was bought or configured.
 - **Sources consolidated:**
@@ -145,8 +146,8 @@ Browser test changes needed by the Codex design:
 
    Do it on a staging project first, then live. Don't rerun the whole
    `schema.sql` on live.
-1a. **API keys (deadline).** Legacy `anon`/`service_role` keys stop working at
-   the end of 2026. `config.js` must switch to the publishable key
+1a. **API keys (deadline).** Supabase supports legacy `anon`/`service_role`
+   keys only until the end of 2026, with no exact day given. `config.js` must switch to the publishable key
    (`sb_publishable_…`) before then. Test it on staging first.
 2. **CSP.** `index.html` pins `connect-src` to the live Supabase project. A
    staging site needs its own value. GitHub Pages can't send headers, so
@@ -269,15 +270,18 @@ All of the above are covered by `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
 
 ### Risks and limits
 
-1. **Legacy API key deadline (high).** Legacy `anon` keys stop working at the
-   end of 2026. The live `config.js` uses one. Switch to the publishable key,
+1. **Legacy API key deadline (high).** Supabase supports legacy `anon` keys
+   only until the end of 2026, with no exact day given (corrected wording; see
+   `docs/STAGING-DEPLOYMENT.md` section 0). The live `config.js` uses one. Switch to the publishable key,
    and test it on staging first (checklist D3).
 2. **Rollout order (high).** Migration 4 before the new site is live breaks
    images and uploads on the old site. It's marked in the migration header,
    the migrations README and the staging guide, and a rollback is given.
-3. **Signed URLs already issued** stay valid for up to an hour after a post is
-   hidden or a file deleted. To shorten this, lower `SIGN_SECONDS` in
-   `community.js`; the cost is more signing requests.
+3. **Signed URL lifetime isn't enforced by the server.** *(Corrected after
+   documentation review; the original text said "up to an hour".)* Links the
+   site makes last 1 hour, but anyone who can see a file can sign their own
+   link with any lifetime, and it survives hiding. Production blocker. Fix:
+   plan 1 in `docs/MEDIA-HARDENING-PLANS.md`.
 4. **No upload rate limit in the gateway.** Posting rate limits apply to posts,
    not to raw uploads. Supabase's function limits apply. Uploads that are never
    posted stay private and count against the owner's storage. A clean-up job
@@ -297,3 +301,47 @@ All of the above are covered by `docs/LIVE-AUTH-VERIFICATION-CHECKLIST.md`.
    Tightening it is future work.
 10. **Not tested on real Supabase.** See "Assumed" above. Staging must pass the
     checklist before production.
+
+## 11. Documentation review of `e6bfd45`: findings and plans
+
+The review asked for plans on four items, a correction of the API key
+deadline wording, and a split between staging prerequisites and production
+blockers. The plans are in `docs/MEDIA-HARDENING-PLANS.md`. No code, schema
+or infrastructure changed in this step. The only production contact was a
+read-only lookup of the project's plan and Postgres version through the
+Supabase connector.
+
+### Corrections made
+
+| What was wrong | Correct | Where fixed |
+|---|---|---|
+| "Signed URLs stay valid for up to an hour after hiding" | Only the site's own links are capped. Any viewer can sign a visible file with any lifetime. **Now production blocker P2.** | Section 10 risk 3, checklist known limits and C4, `MEDIA-PRIVACY.md` |
+| "Legacy keys stop working at the end of 2026 … before 31 December 2026" | Supabase: legacy keys "keep working until the end of 2026", with no exact day. Both key sets work together; turning legacy keys off is a separate, reversible step; new keys need `verify_jwt` off for functions and aren't sent as Bearer to functions (the bundled supabase-js 2.120.1 handles this). The JWT signing-key migration is separate and not required. | `STAGING-DEPLOYMENT.md` section 0, README, checklist D3, this report |
+| "Backup: Database → Backups" | The project is on the free plan: no dashboard backups, and database backups never include Storage files. Use `db dump` plus a Storage manifest and an offline copy. | `STAGING-DEPLOYMENT.md` production step 1, `supabase/migrations/README.md` |
+| Rollback = make the bucket public again | That exposes hidden and orphaned photos. A tiered rollback was added; the default keeps the bucket private. | `STAGING-DEPLOYMENT.md` "Rolling back" |
+
+### New facts
+
+- **Plan and version.** The live project is on the free plan, Postgres 17.
+  The local database suite ran on 16, so a re-run on 17 is a staging
+  prerequisite.
+- **Orphaned files** come from four places:
+  - admin deletions of other members' posts (only authors' files are
+    removed);
+  - unawaited, best-effort clean-ups;
+  - a failed `shareRecipe` after its uploads;
+  - direct gateway calls.
+- **The free plan has 1 GB of Storage in total**, so an upload quota is a
+  production blocker.
+- **The Privacy Policy** promises backups "typically up to 30 days". Offline
+  media backups must be deleted within 30 days.
+- **The gateway's supabase-js import floats** on `@2`; the tested version is
+  2.120.1. Pinning it is a staging prerequisite.
+
+### Summary
+
+- **Staging prerequisites:** S1–S12.
+- **Production release blockers:** P1–P8. The time-critical one is P1, the
+  live key switch before the end of 2026. It's independent of this release.
+
+Both lists are in `docs/MEDIA-HARDENING-PLANS.md`.

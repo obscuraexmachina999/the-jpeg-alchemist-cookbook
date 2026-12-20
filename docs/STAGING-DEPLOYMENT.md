@@ -12,19 +12,62 @@ has been deployed: every step below is for the owner to run, in order.
 
 ## 0. Before anything: the API key deadline
 
-Supabase's legacy `anon` and `service_role` keys **stop working at the end of
-2026** ([Supabase docs](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
-The live site's `config.js` uses the legacy `anon` key. To avoid an outage:
+*Checked against Supabase's guide "Migrating to publishable and secret API
+keys" and "JWT Signing Keys" on 2026-12-20.*
 
-1. In the live project, go to **Settings → API Keys → Publishable and secret
-   API keys** and create the new keys if they don't exist yet. This is safe:
-   the legacy keys keep working alongside them.
-2. On **staging**, put the publishable key (`sb_publishable_…`) in `config.js`
-   and run the whole checklist. The bundled supabase-js has to work with the
-   new key format, and that hasn't been tested yet.
-3. Once it passes, change `config.js` on `main` to the publishable key before
-   31 December 2026. The upload gateway already prefers the new keys
-   (`supabase/functions/media-upload/index.ts`).
+What Supabase says:
+
+- **Deadline.** The legacy `anon` and `service_role` keys "keep working until
+  the end of 2026". Supabase gives no exact day or hour, so don't rely on 31
+  December itself. Treat the live switch as due **as soon as staging confirms
+  it**: on 2026-12-20 that leaves 11 days.
+- **Both key sets work at the same time.** Creating the new keys (**Settings →
+  API Keys → Publishable and secret API keys → Create new API keys**) is safe,
+  and the legacy keys keep working alongside them. Clients can be swapped one
+  at a time.
+- **Turning legacy keys off is a separate step, and reversible.** You do it in
+  the same page, only after checking nothing still uses them (Supabase gives
+  no automatic usage check). They can be turned back on.
+- **Mapping:**
+  - `anon` → publishable key (`sb_publishable_…`), for the browser;
+  - `service_role` → secret key (`sb_secret_…`), for Edge Functions only.
+- **New keys aren't JWTs.**
+  - Edge Functions can't use the platform's `verify_jwt` check with them. The
+    function must be deployed with JWT verification off and check the caller
+    itself. `media-upload` already does: `--no-verify-jwt`, then
+    `auth.getUser(token)`.
+  - A new key must not be sent as `Authorization: Bearer` to Edge Functions.
+    The bundled supabase-js (`vendor/supabase.js`, version 2.120.1) already
+    leaves it out for function calls, and sends it only as `apikey`.
+- **Moving JWT signing keys off the legacy JWT secret is a separate, optional
+  migration.** It isn't needed to meet the deadline. Don't combine it with this
+  rollout.
+
+What it means here:
+
+- The live site's `config.js` still holds the legacy `anon` JWT.
+- If the switch is missed, sign-in, the feed, the forum and sync stop working.
+  The offline recipe browser keeps working.
+- Nothing else in this repository holds a key: no CI secrets, no app builds,
+  no webhooks. Before turning the legacy keys off, also check the live
+  dashboard for Database Webhooks or `pg_net` jobs. I haven't inspected those;
+  they'd need the secret key on the `apikey` header. The
+  `media-upload` function isn't deployed yet, and it reads the new keys first
+  (`SUPABASE_PUBLISHABLE_KEYS` / `SUPABASE_SECRET_KEYS`, under the name
+  `default`).
+
+Steps:
+
+1. In the live project, create the new keys (above). This changes nothing for
+   current visitors.
+2. On **staging**, put the staging publishable key in `config.js` and run
+   checklist rows A1, A4, B1, C1 and D3.
+3. Once those pass, the live fix is a one-line `config.js` change on `main`.
+   It's independent of the rest of this release and needs its own approval.
+   Release it before the end of 2026, even if the media rollout is still in
+   review.
+4. Later, after a few days of normal traffic and the webhook check above, turn
+   off the legacy keys in the live project.
 
 Never put a secret key (`sb_secret_…` or `service_role`) in `config.js`, the
 repository, an issue or a chat.
@@ -157,7 +200,12 @@ bash tests/e2e/run.sh                # browser suites (needs Playwright)
 
 The same order as staging. Production has members, so take care with each step:
 
-1. **Backup:** Database → Backups (or `pg_dump`), plus a list of Storage files.
+1. **Backup.** The live project is on the **free plan, which has no dashboard
+   backups**, and database backups never include Storage files anyway. Follow
+   plan 3 in `docs/MEDIA-HARDENING-PLANS.md`:
+   - a `supabase db dump`;
+   - a manifest of the Storage files;
+   - an encrypted copy of the files, kept offline.
 2. **Terms check:** run the query in `supabase/migrations/README.md`. Members
    without the current terms can't post until they accept them.
 3. **Migrations 1–3** on live, one at a time (`…180001`, `…190001`, `…210001`).
@@ -182,11 +230,19 @@ The same order as staging. Production has members, so take care with each step:
 
 ## Rolling back
 
+> **Read first.** Use the tiered, privacy-preserving rollback in plan 3 of
+> `docs/MEDIA-HARDENING-PLANS.md`. **The default is tier 2**: revert the site
+> and keep the bucket private. Photos are unavailable but never exposed. The
+> "Migration 4" SQL below is **tier 3**. It makes every file fetchable by path,
+> including hidden posts' photos, replaced avatars and orphans, and it reopens
+> direct uploads. Run it only on your explicit decision, and only after the
+> quarantine step in plan 3.
+
 - **Site:** revert the merge commit on `main` (or re-deploy the previous
   commit). If migration 4 has been applied, also run the SQL below. The old
   site needs a public bucket and direct uploads.
-- **Migration 4** (makes the bucket public and allows direct uploads again,
-  with the same rules as before):
+- **Migration 4, tier 3 only** (makes the bucket public and allows direct
+  uploads again, with the same rules as before; quarantine first):
 
   ```sql
   begin;

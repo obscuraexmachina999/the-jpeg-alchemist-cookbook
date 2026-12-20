@@ -84,7 +84,7 @@ Files uploaded this way are stored but not posted. Delete them afterwards
 | C1 | ✔ | ✔ | Signed URLs only | Open the feed as a visitor (private window) | Images load from `…/storage/v1/object/sign/media/…?token=…`. No request goes to `…/object/public/…`. |
 | C2 | ✔ | ✔ | Old public URLs dead | Open `https://<ref>.supabase.co/storage/v1/object/public/media/<any feed path>` | 400 "Bucket not found" or a similar refusal, with no image. |
 | C3 | ✔ | | Batched signing | Load a feed with 20 posts | One or two `POST …/object/sign/media` requests, not one per image. |
-| C4 | ✔ | ✔ | Hidden post | As admin, hide a post with photos. As a visitor, reload, then in the console run `(await supabase.createClient(CB_CONFIG.supabaseUrl, CB_CONFIG.supabaseAnonKey).storage.from('media').createSignedUrls(['<path>'], 60)).data` | The image isn't shown, and signing is refused. A signed URL copied before hiding keeps working until it expires (≤ 1 hour; see known limits). |
+| C4 | ✔ | ✔ | Hidden post | As admin, hide a post with photos. As a visitor, reload, then in the console run `(await supabase.createClient(CB_CONFIG.supabaseUrl, CB_CONFIG.supabaseAnonKey).storage.from('media').createSignedUrls(['<path>'], 60)).data` | The image isn't shown, and signing is refused. A signed URL copied before hiding keeps working until it expires (site-made links ≤ 1 hour; self-made links can last longer until plan 1 is built; see known limits). |
 | C5 | ✔ | | Owner and admin | Owner, then admin, view the hidden post | The images load for both. |
 | C6 | ✔ | | Unhide | Admin unhides the post | Visitors see the images again after reloading. |
 | C7 | ✔ | | Hidden recipe | The same as C4 for a shared recipe's photo | Refused for visitors. |
@@ -100,7 +100,7 @@ Files uploaded this way are stored but not posted. Delete them afterwards
 |---|---|---|---|---|---|
 | D1 | ✔ | ✔ | CSP | Run A1–A13, B1 and C1 with DevTools open | No Content Security Policy violations. |
 | D2 | ✔ | | iPhone Safari | A1, A4, A9, A13, B1 (avatar from Photos) and C1 on a real iPhone | The same results. Photos taken on the iPhone upload correctly, the right way up. |
-| D3 | ✔ | ✔ | New API keys | Confirm `config.js` uses `sb_publishable_…`, then run A1, A4, B1 and C1 | Everything works with the new key. **Production must switch before 31 Dec 2026**, when legacy keys stop working. |
+| D3 | ✔ | ✔ | New API keys | Confirm `config.js` uses `sb_publishable_…`, then run A1, A4, B1 and C1 | Everything works with the new key. Production must switch **before the end of 2026**; Supabase gives no exact day. Turning off the legacy keys afterwards is a separate, reversible step. |
 | D4 | ✔ | | No secrets in the site | View source of `config.js` and search the repo for `sb_secret_` and `service_role` | Only the publishable key appears, and no secret keys. |
 
 ## Sign-off
@@ -112,8 +112,13 @@ Files uploaded this way are stored but not posted. Delete them afterwards
 
 ## Known limits (accepted for launch unless the reviewer says otherwise)
 
-- **Signed URLs already issued** stay valid for up to 1 hour after a post is
-  hidden or a file is deleted.
+- **Signed URLs already issued** keep working until they expire. Links made
+  by the site last up to 1 hour, **but at `e6bfd45` anyone who can see a file
+  can make their own link with any lifetime** (for example 10 years) from the
+  browser console, and it survives hiding. This is **not accepted for
+  launch**: production blocker P2, fixed by plan 1 in
+  `docs/MEDIA-HARDENING-PLANS.md`. Rows C13–C15 will verify it once that's
+  built.
 - **Banned members' content.** The current avatar and banner of a banned member,
   and their unhidden posts, stay visible: banning doesn't hide content.
   Moderators hide content separately.
