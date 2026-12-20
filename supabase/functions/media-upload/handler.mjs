@@ -6,27 +6,28 @@
 //   X-JACB-Folder: avatar | banner | feed | recipes
 //   body: the image bytes (≤ 5 MB)
 //   → 200 { path }  |  4xx/5xx { error }
+//   429/507 when the account's upload quota is used up (202612220001)
 //
 // It checks the member (session and can_post), checks the file's real type
 // from its bytes, strips metadata (strip.mjs), and stores the clean copy at
 // <uid>/<folder>/<random>.<ext> with the service client. Dependencies are
 // passed in, so the same code runs in Deno (index.ts) and in Node tests.
 import { strip, StripError } from "./strip.mjs";
+import { cors as sharedCors } from "../_shared/config.mjs";
 
 export const FOLDERS = ["avatar", "banner", "feed", "recipes"];
 export const MAX_BYTES = 5 * 1024 * 1024;   // same as the bucket's file_size_limit
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function cors(origin, allowed) {
-  const ok = !allowed.length || allowed.includes(origin);
-  return {
-    "Access-Control-Allow-Origin": ok && origin ? origin : (allowed[0] || "*"),
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-jacb-folder",
-    "Access-Control-Max-Age": "86400",
-    "Vary": "Origin",
-  };
-}
+const cors = (origin, allowed) => sharedCors(origin, allowed, "authorization, apikey, content-type, x-client-info, x-jacb-folder");
+
+// What the member sees when a quota (media_reserve_upload) says no.
+export const QUOTA = {
+  per_hour: [429, "You've uploaded a lot of photos in the last hour. Please try again later.", 3600],
+  per_day: [429, "You've reached today's photo upload limit. Please try again tomorrow.", 86400],
+  account_bytes: [507, "Your photo storage is full (50 MB). Delete some posts or photos to make room.", 0],
+  project_bytes: [507, "Photo uploads are paused while we make room. Please try again later.", 0],
+};
 
 // Reads the body but gives up as soon as it passes `max` bytes.
 async function readCapped(req, max) {
@@ -53,6 +54,7 @@ async function readCapped(req, max) {
  */
 export function createHandler({ userClient, adminClient, allowedOrigins = [], maxBytes = MAX_BYTES,
   newId = () => crypto.randomUUID(), log = () => {} }) {
+  if (!Array.isArray(allowedOrigins) || !allowedOrigins.length) throw new Error("media-upload: allowedOrigins required");
   return async function handle(req) {
     const origin = req.headers.get("origin") || "";
     const headers = cors(origin, allowedOrigins);
@@ -60,7 +62,7 @@ export function createHandler({ userClient, adminClient, allowedOrigins = [], ma
 
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
-    if (allowedOrigins.length && origin && !allowedOrigins.includes(origin)) return reply(403, { error: "This site isn't allowed to upload." });
+    if (origin && !allowedOrigins.includes(origin)) return reply(403, { error: "This site isn't allowed to upload." });
 
     const auth = req.headers.get("authorization") || "";
     if (!/^Bearer\s+\S+$/i.test(auth)) return reply(401, { error: "Please sign in first." });
@@ -88,9 +90,27 @@ export function createHandler({ userClient, adminClient, allowedOrigins = [], ma
     }
 
     const path = `${uid}/${folder}/${newId()}.${clean.ext}`;
+    // Quota: checked and recorded atomically in the database before storing.
+    const { data: quota, error: quotaError } = await adminClient.rpc("media_reserve_upload",
+      { p_uid: uid, p_path: path, p_bytes: clean.bytes.length });
+    if (quotaError) { log("quota check failed", quotaError.message); return reply(500, { error: "Couldn't check your upload allowance. Please try again." }); }
+    if (quota !== "ok") {
+      const [status, message, retry] = QUOTA[quota] || [429, "Upload limit reached. Please try again later.", 3600];
+      log("quota", uid, quota);
+      const res = reply(status, { error: message, limit: quota });
+      if (retry) res.headers.set("Retry-After", String(retry));
+      return res;
+    }
     const { error: uploadError } = await adminClient.storage.from("media")
       .upload(path, clean.bytes, { contentType: clean.mime, upsert: false, cacheControl: "3600" });
-    if (uploadError) { log("upload failed", uploadError.message); return reply(500, { error: "Upload failed. Please try again." }); }
+    if (uploadError) {
+      log("upload failed", uploadError.message);
+      const { error: releaseError } = await adminClient.rpc("media_release_upload", { p_path: path });
+      if (releaseError) log("release failed", path, releaseError.message);
+      return reply(500, { error: "Upload failed. Please try again." });
+    }
+    const { error: commitError } = await adminClient.rpc("media_commit_upload", { p_path: path });
+    if (commitError) log("commit failed (counted until it expires)", path, commitError.message);
     log("stored", path, clean.removed.length ? clean.removed.join(", ") : "no metadata");
     return reply(200, { path, type: clean.mime, removed: clean.removed.length });
   };

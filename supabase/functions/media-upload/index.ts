@@ -1,33 +1,28 @@
 // Supabase Edge Function entry point for the upload gateway (see handler.mjs).
-// Deploy:  supabase functions deploy media-upload --no-verify-jwt
-//   (the handler verifies the member's session itself with auth.getUser(),
-//   which also works with the new publishable/secret API keys)
-// Secrets: ALLOWED_ORIGINS = comma-separated site origins, for example
-//   https://obscuraexmachina999.github.io  (set with `supabase secrets set`).
+// Deploy: supabase functions deploy media-upload
+//   supabase/config.toml sets verify_jwt = false for this function: the
+//   handler verifies the member's session itself with auth.getUser() and
+//   checks can_post(), which also works with the new publishable/secret keys.
+// Secrets: ALLOWED_ORIGINS = comma-separated site origins (required; checked
+//   by _shared/config.mjs, so the function won't start if it's missing or
+//   crosses between staging and production).
 // SUPABASE_URL and the API keys are provided by Supabase automatically.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
+import { loadConfig } from "../_shared/config.mjs";
 import { createHandler } from "./handler.mjs";
 
-const env = (name: string) => Deno.env.get(name) ?? "";
-const named = (name: string) => { try { return JSON.parse(env(name) || "{}").default ?? ""; } catch { return ""; } };
-
-const url = env("SUPABASE_URL");
-// New keys first; the legacy anon/service_role keys stop working at the end of 2026.
-const publicKey = named("SUPABASE_PUBLISHABLE_KEYS") || env("SUPABASE_ANON_KEY");
-const secretKey = named("SUPABASE_SECRET_KEYS") || env("SUPABASE_SERVICE_ROLE_KEY");
-if (!url || !publicKey || !secretKey) throw new Error("media-upload: Supabase URL or API keys missing");
-
+const cfg = loadConfig((name: string) => Deno.env.get(name) ?? "");
 const noSession = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
-const adminClient = createClient(url, secretKey, { auth: noSession });
+const adminClient = createClient(cfg.url, cfg.secretKey, { auth: noSession });
 
 const handler = createHandler({
   userClient: (authorization: string) =>
-    createClient(url, publicKey, { auth: noSession, global: { headers: { Authorization: authorization } } }),
+    createClient(cfg.url, cfg.publicKey, { auth: noSession, global: { headers: { Authorization: authorization } } }),
   adminClient,
-  allowedOrigins: env("ALLOWED_ORIGINS").split(",").map((s) => s.trim()).filter(Boolean),
+  allowedOrigins: cfg.allowedOrigins,
   log: (...args: unknown[]) => console.log("media-upload:", ...args),
 });
 // JACB_TEST_PORT is only set by tests/functions/run.sh; Supabase uses the default.
-const testPort = Number(env("JACB_TEST_PORT"));
+const testPort = Number(Deno.env.get("JACB_TEST_PORT"));
 if (testPort) Deno.serve({ port: testPort, hostname: "127.0.0.1" }, handler);
 else Deno.serve(handler);

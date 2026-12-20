@@ -1,0 +1,18 @@
+# Supabase CLI settings for this repository's Edge Functions.
+# Only the function settings below matter for deploys; everything else uses
+# the CLI's defaults. `supabase link --project-ref <ref>` picks the project.
+project_id = "jpeg-alchemist-cookbook"
+
+# All three functions authenticate and authorise in their own code
+# (Supabase Auth session check, can_post(), media_visible_many(), or the
+# secret key), because the platform's verify_jwt check doesn't understand the
+# new publishable/secret API keys. Keep these false: a deploy that turned
+# verify_jwt back on would reject every request made with the new keys.
+[functions.media-upload]
+verify_jwt = false
+
+[functions.media-sign]
+verify_jwt = false
+
+[functions.media-janitor]
+verify_jwt = false

@@ -79,15 +79,18 @@ test("data hidden after the end of an image is dropped", async () => {
 
 // ── Handler ──────────────────────────────────────────────────────────────
 const UID = "11111111-2222-4333-8444-555555555555";
-function fakes({ user = { id: UID }, canPost = true, uploadError = null } = {}) {
-  const stored = [], seen = {};
+function fakes({ user = { id: UID }, canPost = true, uploadError = null, quota = "ok", quotaError = null } = {}) {
+  const stored = [], seen = {}, adminRpc = [];
   return {
-    stored, seen,
+    stored, seen, adminRpc,
     userClient: auth => ({
       auth: { getUser: async token => { seen.token = token; seen.auth = auth; return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: "bad jwt" } }; } },
       rpc: async name => { seen.rpc = name; return { data: canPost, error: null }; }
     }),
-    adminClient: { storage: { from: bucket => ({ upload: async (p, bytes, opts) => { stored.push({ bucket, path: p, bytes, opts }); return { error: uploadError }; } }) } }
+    adminClient: {
+      rpc: async (name, args) => { adminRpc.push([name, args]); return name === "media_reserve_upload" ? { data: quotaError ? null : quota, error: quotaError } : { data: null, error: null }; },
+      storage: { from: bucket => ({ upload: async (p, bytes, opts) => { stored.push({ bucket, path: p, bytes, opts }); return { error: uploadError }; } }) }
+    }
   };
 }
 const req = (body, headers = {}, method = "POST") => new Request("https://x.supabase.co/functions/v1/media-upload", {
@@ -115,7 +118,7 @@ test("gateway stores a clean copy in the member's own folder", async () => {
 test("gateway uses the real type, not the claimed one", async () => {
   const [, { createHandler }] = await load();
   const f = fakes();
-  const res = await createHandler({ ...f, newId: () => "p" })(req(fixture("fixtures/meta.png"), { "content-type": "image/jpeg" }));
+  const res = await createHandler({ ...f, allowedOrigins: ["https://site.example"], newId: () => "p" })(req(fixture("fixtures/meta.png"), { "content-type": "image/jpeg" }));
   assert.equal((await res.json()).path, `${UID}/feed/p.png`);
   assert.equal(f.stored[0].opts.contentType, "image/png");
 });
@@ -151,6 +154,44 @@ test("gateway answers the browser's CORS preflight", async () => {
 
 test("a storage failure is reported, not hidden", async () => {
   const [, { createHandler }] = await load();
-  const res = await createHandler({ ...fakes({ uploadError: { message: "boom" } }) })(req(fixture("fixtures/meta.jpg")));
+  const f = fakes({ uploadError: { message: "boom" } });
+  const res = await createHandler({ ...f, allowedOrigins: ["https://site.example"], newId: () => "z" })(req(fixture("fixtures/meta.jpg")));
   assert.equal(res.status, 500);
+  assert.deepEqual(f.adminRpc.map(r => r[0]), ["media_reserve_upload", "media_release_upload"], "a failed store doesn't count against the quota");
+});
+
+test("gateway reserves quota before storing and confirms after", async () => {
+  const [, { createHandler }] = await load();
+  const f = fakes();
+  const res = await createHandler({ ...f, allowedOrigins: ["https://site.example"], newId: () => "q" })(req(fixture("fixtures/meta.jpg")));
+  assert.equal(res.status, 200);
+  assert.deepEqual(f.adminRpc.map(r => r[0]), ["media_reserve_upload", "media_commit_upload"]);
+  const [, args] = f.adminRpc[0];
+  assert.equal(args.p_uid, UID);
+  assert.equal(args.p_path, `${UID}/feed/q.jpg`);
+  assert.equal(args.p_bytes, f.stored[0].bytes.length, "quota counts the stored (clean) size");
+});
+
+test("gateway refuses over-quota uploads and stores nothing", async () => {
+  const [, { createHandler }] = await load();
+  for (const [quota, status, retry] of [["per_hour", 429, "3600"], ["per_day", 429, "86400"], ["account_bytes", 507, null], ["project_bytes", 507, null]]) {
+    const f = fakes({ quota });
+    const res = await createHandler({ ...f, allowedOrigins: ["https://site.example"] })(req(fixture("fixtures/meta.jpg")));
+    assert.equal(res.status, status, quota);
+    assert.equal(res.headers.get("retry-after"), retry, quota);
+    const body = await res.json();
+    assert.equal(body.limit, quota);
+    assert.ok(body.error.length > 10);
+    assert.equal(f.stored.length, 0, `${quota}: nothing stored`);
+  }
+  const f = fakes({ quotaError: { message: "db down" } });
+  const res = await createHandler({ ...f, allowedOrigins: ["https://site.example"] })(req(fixture("fixtures/meta.jpg")));
+  assert.equal(res.status, 500, "fails closed when the quota can't be checked");
+  assert.equal(f.stored.length, 0);
+});
+
+test("gateway refuses to start without allowed origins (fails closed)", async () => {
+  const [, { createHandler }] = await load();
+  assert.throws(() => createHandler({ ...fakes() }), /allowedOrigins/);
+  assert.throws(() => createHandler({ ...fakes(), allowedOrigins: [] }), /allowedOrigins/);
 });
