@@ -129,7 +129,10 @@ run("set session_replication_role = replica; update forum_threads set created_at
 t('banned user cannot post', "insert into forum_threads (category_id,title,body) values ('general','Spam','x')", 'authenticated', B, ok=False, err='row-level security')
 t('banned user cannot upload', f"insert into storage.objects (bucket_id,name) values ('media','{B}/x.jpg')", 'authenticated', B, ok=False)
 # storage
-t('upload to own folder', f"insert into storage.objects (bucket_id,name) values ('media','{A}/feed/1.jpg')", 'authenticated', A)
+# Uploads go through the media-upload gateway (service key), never straight to storage.
+t('storage: direct upload to own folder refused (gateway only)', f"insert into storage.objects (bucket_id,name) values ('media','{A}/feed/1.jpg')", 'authenticated', A, ok=False, err='row-level security')
+t('storage: visitors cannot upload', f"insert into storage.objects (bucket_id,name) values ('media','{A}/feed/2.jpg')", 'anon', ok=False, err='row-level security')
+run(f"insert into storage.objects (bucket_id,name,owner) values ('media','{A}/feed/1.jpg','{A}')")   # as the gateway would
 t('cannot upload to others folder', f"insert into storage.objects (bucket_id,name) values ('media','{ADM}/x.jpg')", 'authenticated', A, ok=False, err='row-level security')
 # reports
 t('file report', f"insert into reports (target_type,target_id,reason) values ('post','{P}','spam')", 'authenticated', A)
@@ -149,8 +152,9 @@ run("set session_replication_role = replica; update feed_posts set created_at = 
 t('feed: external image rejected', f"insert into feed_posts (images) values ('{{{EXT}}}')", 'authenticated', A, ok=False, err='media reference')
 t('feed: other member\'s image rejected', f"insert into feed_posts (images) values ('{{{ADM}/feed/x.jpg}}')", 'authenticated', A, ok=False, err='media reference')
 t('storage: unknown folder rejected', f"insert into storage.objects (bucket_id,name) values ('media','{A}/other/x.jpg')", 'authenticated', A, ok=False, err='row-level security')
-t('storage: replacing a file cannot move it out of the upload folders', f"update storage.objects set name='{A}/other/1.jpg' where name='{A}/feed/1.jpg'", 'authenticated', A, ok=False, err='row-level security')
-t('storage: replacing a file within its folder still works', f"update storage.objects set name='{A}/feed/1.jpg' where name='{A}/feed/1.jpg' returning name", 'authenticated', A, val=f'{A}/feed/1.jpg')
+t('storage: members cannot move a file out of the upload folders', f"update storage.objects set name='{A}/other/1.jpg' where name='{A}/feed/1.jpg' returning name", 'authenticated', A, val='')
+t('storage: members cannot replace files (gateway only)', f"update storage.objects set owner=owner where name='{A}/feed/1.jpg' returning name", 'authenticated', A, val='')
+t('storage: bucket is private', "select public from storage.buckets where id='media'", val='f')
 # suspended member (B is banned above)
 run(f"set session_replication_role = replica; insert into profile_links (user_id,label,url) values ('{B}','Site','https://b.example')")
 t('setup: suspended member has a link', f"select count(*) from profile_links where user_id='{B}'", val=1)
@@ -216,6 +220,33 @@ t('banned admin loses moderation', f"select moderate('thread','{TH2}','lock')", 
 t('banned admin no longer reads hidden content', f"select is_admin()", 'authenticated', ADM, val='f')
 run(f"update profiles set is_banned = false where id='{ADM}'")
 t('non-admin cannot make anyone admin via profile update', f"update profiles set is_admin=true where id='{A}'", 'authenticated', A, ok=False, err='permission denied')
+# private media: who can read (and so sign a URL for) a file
+PIMG = run(f"select images[1] from feed_posts where id='{P}'")[1]
+run(f"insert into storage.objects (bucket_id,name,owner) values ('media','{PIMG}','{A}'), ('media','{A}/feed/unposted.jpg','{A}'), ('media','{A}/avatar/me.jpg','{A}'), ('media','{A}/avatar/old.jpg','{A}'), ('media','{A}/recipes/r1.jpg','{A}')")
+run(f"set session_replication_role = replica; update profiles set avatar_path='{A}/avatar/me.jpg' where id='{A}'; update shared_recipes set photos=array['{A}/recipes/r1.jpg'] where author_id='{A}'")
+t('media: visitors see a visible post\'s image', f"select count(*) from storage.objects where name='{PIMG}'", 'anon', val=1)
+t('media: visitors see a current avatar', f"select count(*) from storage.objects where name='{A}/avatar/me.jpg'", 'anon', val=1)
+t('media: visitors see a shared recipe\'s photo', f"select count(*) from storage.objects where name='{A}/recipes/r1.jpg'", 'anon', val=1)
+t('media: visitors cannot see an unposted upload', f"select count(*) from storage.objects where name='{A}/feed/unposted.jpg'", 'anon', val=0)
+t('media: other members cannot see an unposted upload', f"select count(*) from storage.objects where name='{A}/feed/unposted.jpg'", 'authenticated', B, val=0)
+t('media: visitors cannot see a replaced avatar', f"select count(*) from storage.objects where name='{A}/avatar/old.jpg'", 'anon', val=0)
+t('media: owner sees all own files', f"select count(*) from storage.objects where name like '{A}/%'", 'authenticated', A, val=6)
+t('media: visitors cannot list a member\'s private files', f"select count(*) from storage.objects where name like '{A}/%'", 'anon', val=3)
+run(f"set role authenticated; set request.jwt.claim.sub = '{ADM}'; select moderate('post','{P}','hide')")
+t('media: hidden post\'s image hidden from visitors', f"select count(*) from storage.objects where name='{PIMG}'", 'anon', val=0)
+t('media: hidden post\'s image hidden from other members', f"select count(*) from storage.objects where name='{PIMG}'", 'authenticated', B, val=0)
+t('media: hidden post\'s image visible to its owner', f"select count(*) from storage.objects where name='{PIMG}'", 'authenticated', A, val=1)
+t('media: hidden post\'s image visible to admins', f"select count(*) from storage.objects where name='{PIMG}'", 'authenticated', ADM, val=1)
+run(f"set role authenticated; set request.jwt.claim.sub = '{ADM}'; select moderate('post','{P}','unhide')")
+t('media: unhidden post\'s image visible again', f"select count(*) from storage.objects where name='{PIMG}'", 'anon', val=1)
+RIDA = run(f"select id from shared_recipes where author_id='{A}' limit 1")[1]
+run(f"set role authenticated; set request.jwt.claim.sub = '{ADM}'; select moderate('recipe','{RIDA}','hide')")
+t('media: hidden recipe\'s photo hidden from visitors', f"select count(*) from storage.objects where name='{A}/recipes/r1.jpg'", 'anon', val=0)
+run(f"set role authenticated; set request.jwt.claim.sub = '{ADM}'; select moderate('recipe','{RIDA}','unhide')")
+run(f"update profiles set is_banned = true where id='{ADM}'")
+t('media: a banned admin loses access to hidden files', f"select count(*) from storage.objects where name='{A}/feed/unposted.jpg'", 'authenticated', ADM, val=0)
+run(f"update profiles set is_banned = false where id='{ADM}'")
+t('media: no path, no access', "select public.media_visible(null)", 'anon', val='f')
 # account isolation
 t('cannot read another member\'s synced data', f"select count(*) from user_data where user_id='{ADM}'", 'authenticated', A, val=0)
 t('cannot change another member\'s synced data', f"update user_data set favourites='[]' where user_id='{ADM}' returning user_id", 'authenticated', A, val='')

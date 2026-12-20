@@ -10,7 +10,7 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'),1)-1] $$;
 grant execute on function storage.foldername(text) to anon, authenticated;
 alter table storage.objects enable row level security;
-grant all on storage.objects to authenticated;
+grant all on storage.objects to anon, authenticated;   -- as on Supabase; row-level security decides
 -- Supabase grants everything in public to these roles by default; the schema must revoke what it doesn't want
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
