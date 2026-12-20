@@ -12,22 +12,21 @@ Visitor signs up on the site
 
 **Why this matters:** without a custom SMTP sender, Supabase only delivers
 auth emails to members of the Supabase project's own team. Everyone else's
-confirmation and reset emails are refused. So public sign-up with email
-confirmation needs this set up first.
+confirmation and reset emails are refused. Email confirmation stays **on** in
+production, so public sign-up can't work until this is set up.
 
 ## Now (before you own the domain)
 
 1. **Create the Resend account** at resend.com (free plan). Don't add a domain yet.
-2. **Keep testers unblocked.** Until SMTP is connected, either:
-   - turn **Confirm email** off (Supabase → Authentication → Sign In / Providers → Email),
-     so new accounts work straight away. Password reset emails still won't reach
-     testers in this mode, so reset passwords for them by hand if needed; or
-   - add each tester to the Supabase project team (not recommended: it gives them
-     dashboard access).
-3. **Unstick anyone who signed up while confirmation was on**, in the SQL editor:
-   ```sql
-   update auth.users set email_confirmed_at = now() where email_confirmed_at is null;
-   ```
+2. **Leave Confirm email on** (Supabase → Authentication → Sign In / Providers → Email).
+   Don't switch it off to work around missing email, and don't confirm accounts by
+   hand: both let unverified addresses into the community.
+3. **Don't add testers to the Supabase project team** to get emails delivered.
+   Team membership gives dashboard access to the whole database.
+4. **Hold wider sign-ups until SMTP is connected.** Anyone who signs up in the
+   meantime keeps an unconfirmed account. Once SMTP works, signing up again with
+   the same email should send them a fresh confirmation link. Check this as part
+   of step 6 below.
 
 ## When the domain is bought
 
@@ -42,7 +41,8 @@ confirmation needs this set up first.
 ### 2. Create a sending key
 - Resend → API Keys → Create, with **Sending access** only, limited to that domain.
 - Paste it straight into Supabase in the next step. Never put it in `config.js`,
-  the repository, or a chat.
+  the repository, an issue, or a chat. The site only ever holds the public anon key.
+- If a key is ever exposed, delete it in Resend straight away and create a new one.
 
 ### 3. Connect Supabase to Resend
 Supabase → Authentication → Emails → SMTP Settings → enable custom SMTP:
@@ -76,10 +76,12 @@ Supabase → Authentication → Rate Limits. With custom SMTP it starts at 30
 emails an hour. Raise it to suit, but stay under Resend's free plan limits
 (100 a day, 3,000 a month).
 
-### 6. Turn confirmation back on and test
-- Turn **Confirm email** back on.
-- With a non-team email address: sign up, reset the password, and change the
+### 6. Test every email
+- Check **Confirm email** is on.
+- With an email address that isn't on the Supabase team: sign up, reset the password, and change the
   email, checking each message arrives (and not in spam) and that its link works.
+- Invite a test address from Authentication → Users → Invite, and check the
+  invitation arrives and its link lets the person set a password.
 
 ### 7. If the site moves to the new domain
 - GitHub Pages: set the custom domain (repository Settings → Pages) and add the
